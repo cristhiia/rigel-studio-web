@@ -235,7 +235,10 @@ export default function Keelwise() {
   const price = useBillingProduct(SLUG, KEELWISE_PRICE);
   const { usd, ars, trialDays } = price;
   const PRICE_LINE = priceLine(price);
-  const open = KEELWISE_SALES_OPEN;
+  // Con ?prueba=1 se muestra el formulario de cobro aunque la venta esté cerrada: sirve
+  // para probar Mercado Pago antes de abrir. No está enlazado desde ningún lado.
+  const testMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('prueba') === '1';
+  const open = KEELWISE_SALES_OPEN || testMode;
   const Cta = open ? SubscribeForm : WaitlistCta;
 
   return (
