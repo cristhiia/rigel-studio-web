@@ -38,15 +38,17 @@ const APPS = [
     who: 'Psicólogos, nutricionistas, kinesiólogos, fonoaudiólogos y otros profesionales que atienden por turno en consultorio propio.',
     pain: 'Los turnos viven en WhatsApp, los cobros en un cuaderno y a fin de mes no saben cuánto cobraron ni quién les debe.',
     how: [
-      'Agenda con los turnos de la semana: un toque para marcar si asistió o faltó.',
-      'Cada turno tiene su botón para recordarle al paciente por WhatsApp y para agendarlo en Google Calendar.',
-      'Cobros: ve quién debe y cuánto, y avisa por WhatsApp. Marca efectivo o transferencia con un toque.',
-      'Informe mensual: sesiones dadas, cobrado, pendiente y faltas, listo para copiar o imprimir.',
+      'Agenda con los turnos de la semana: un toque para marcar si asistió o faltó, recordatorio por WhatsApp y Google Calendar.',
+      'Ficha de cada paciente con sus datos, motivo de consulta y obra social (autorizaciones, sesiones usadas y vencimiento).',
+      'Notas de sesión: por cada sesión se anota de qué hablaron, cómo viene y qué queda para la próxima.',
+      'Descarga de la ficha de un paciente o de todos, en PDF o Word.',
+      'Privacidad: los datos clínicos se guardan solo en el dispositivo del profesional, no en internet, con bloqueo opcional por PIN.',
+      'Cobros: quién debe y cuánto, aviso por WhatsApp, efectivo o transferencia. Informe mensual listo para copiar o imprimir.',
     ],
     pitch: '“Tu consultorio ordenado: turnos, cobros e informe del mes en un solo lugar.”',
     objections: [
       ['“Ya uso Google Calendar.”', 'GestiónPro también agenda en Google Calendar; suma el control de cobros y el informe del mes, que el calendario no tiene.'],
-      ['“Es información sensible de pacientes.”', 'La demo no usa datos reales. La versión a medida se configura con los datos del profesional y se resguardan.'],
+      ['“Es información sensible de pacientes.”', 'Por eso las fichas y notas se guardan solo en el dispositivo del profesional: no viajan a internet ni a ningún servidor. Tiene bloqueo con PIN y copia de seguridad.'],
     ],
   },
   {

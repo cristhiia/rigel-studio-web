@@ -75,6 +75,17 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
  nav.bottom button{flex:1;border:0;background:none;color:var(--mute);font:500 11px var(--sans);display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0}
  nav.bottom button.on{color:var(--prim-d)}
 }
+
+.priv{display:flex;gap:12px;align-items:flex-start;background:var(--mint);color:#17603E;border-radius:18px;padding:14px 16px;margin:0 0 16px;font-size:13.5px;line-height:1.5}.priv svg{margin-top:2px}.priv b{font-weight:600}
+textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;font:400 15px/1.45 var(--sans);background:#fff;color:var(--ink);outline:none;resize:vertical}textarea:focus{border-color:var(--prim)}
+label.f{display:block}label.f span{display:block;font-size:12px;color:var(--mute);margin:0 0 5px 2px}
+.tbl2{width:100%;border-collapse:collapse}.tbl2 td{padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}.tbl2 td:first-child{color:var(--mute);width:38%}
+.sbar2{height:8px;background:var(--lilac);border-radius:99px;overflow:hidden;margin-top:10px}.sbar2 i{display:block;height:100%;background:var(--prim);border-radius:99px}
+.note{border-left:5px solid var(--lilac)}.nl{margin:8px 0 0;font-size:14.5px}.nl b{font-weight:600;color:var(--prim-d)}
+#lock{position:fixed;inset:0;z-index:99;background:linear-gradient(160deg,#EFE8FF,#E4F0FC 60%,#DDF3E8);display:flex;align-items:center;justify-content:center}#lock.hide{display:none}
+.lockbox{background:#fff;border-radius:26px;padding:28px;width:min(340px,90vw);box-shadow:0 30px 60px -30px rgba(95,77,196,.5);text-align:center}
+#pdoc{display:none}
+@media print{body.printing .shell,body.printing nav.bottom,body.printing .demo,body.printing #lock{display:none!important}body.printing #pdoc{display:block}body.printing{background:#fff}}
 </style>
 </head>
 <body>
@@ -86,13 +97,16 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
  <button class="cta" onclick="newTurno()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo turno</button>
  <div id="side"></div>
  <div class="sp"></div>
+ <div class="by" style="border-top:0;padding-bottom:4px">🔒 Los datos quedan solo en este dispositivo</div>
  <div class="by">Hecho por <b>Rigel Studio ✦</b><br>San Juan, Argentina</div>
 </aside>
 <main><div id="app"></div></main>
 </div>
 <nav class="bottom" id="nav"></nav>
+<div id="lock" class="hide"></div>
+<div id="pdoc"></div>
 <script>
-const KEY='gestionpro.demo.v2';
+const KEY='gestionpro.demo.v3';
 const $=s=>document.querySelector(s);
 const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -115,10 +129,32 @@ function seed(){
    const paid=past&&status==='asistio'&&r>2&&off<-3||(past&&status==='asistio'&&r>5);
    sessions.push({id:uid(),pid:p.id,date:iso(d),time:times[(k*2+(off+40))%times.length],status,paid:!!paid,method:paid?(r%2?'Transferencia':'Efectivo'):'',amount:p.fee});
   }}
- return {patients,sessions};
+ return seedFichas({patients,sessions,notes:[],pin:''});
 }
+
+function seedFichas(st){
+ const extra=[
+  {dni:'38.221.904',nac:'1993-04-12',os:'OSDE',osn:'0-1234-5678',copago:3500,authTotal:8,authFrom:-40,authExp:20,motivo:'Ansiedad y dificultad para dormir.',dx:'Cuadro ansioso asociado a estrés laboral. Buena adherencia.',emerg:'Marta Fernández (madre) · 2645551290'},
+  {dni:'36.118.552',nac:'1991-09-30',os:'Swiss Medical',osn:'5566-7788',copago:4000,authTotal:10,authFrom:-30,authExp:45,motivo:'Terapia de pareja.',dx:'Dificultades de comunicación. Se trabaja en pareja.',emerg:'Sol Aguirre · 2645551203'},
+  {dni:'37.450.116',nac:'1992-02-08',os:'OSDE',osn:'0-2233-4455',copago:3500,authTotal:10,authFrom:-30,authExp:45,motivo:'Terapia de pareja.',dx:'Ver ficha de Mateo Ríos.',emerg:'Mateo Ríos · 2645551202'},
+  {dni:'46.902.331',nac:'2009-06-21',os:'Obra Social Provincia',osn:'8890-1122',copago:0,authTotal:6,authFrom:-24,authExp:6,motivo:'Dificultades de atención y bajo rendimiento escolar.',dx:'En evaluación. Se coordina con la escuela.',emerg:'Laura Torres (madre) · 2645551340'},
+  {dni:'29.874.610',nac:'1983-11-03',os:'',osn:'',copago:0,authTotal:0,authFrom:-24,authExp:0,motivo:'Proceso de duelo por pérdida familiar.',dx:'Duelo en elaboración. Sesiones quincenales.',emerg:'Carolina Pérez (hermana) · 2645551360'},
+  {dni:'45.120.778',nac:'2007-01-15',os:'Medifé',osn:'3344-5566',copago:2800,authTotal:6,authFrom:-20,authExp:30,motivo:'Orientación vocacional (6 encuentros).',dx:'Proceso de orientación. Encuentro 4 de 6.',emerg:'Gabriela Gómez (madre) · 2645551370'},
+  {dni:'33.667.205',nac:'1988-07-27',os:'OSDE',osn:'0-3344-6677',copago:3500,authTotal:8,authFrom:-30,authExp:18,motivo:'Estrés laboral y agotamiento.',dx:'Burnout leve. Se trabaja en límites y descanso.',emerg:'Julia Molina (esposa) · 2645551380'},
+  {dni:'40.309.842',nac:'1996-12-19',os:'',osn:'',copago:0,authTotal:0,authFrom:-5,authExp:0,motivo:'Primera consulta.',dx:'Admisión. Sin diagnóstico aún.',emerg:'—'}];
+ const day=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return iso(d)};
+ st.patients.forEach((p,k)=>{const e=extra[k];Object.assign(p,{dni:e.dni,nac:e.nac,os:e.os,osn:e.osn,copago:e.copago,authTotal:e.authTotal,authFrom:day(e.authFrom),authExp:e.authTotal?day(e.authExp):'',motivo:e.motivo,dx:e.dx,emerg:e.emerg})});
+ const T=[
+  ['Hablamos del trabajo y de lo que le cuesta desconectarse a la noche.','Se la nota más tranquila. Pudo nombrar qué situaciones disparan la ansiedad.','Registrar cuántas noches duerme bien durante la semana.'],
+  ['Repasamos la semana. Surgió una discusión con su hermano que la dejó mal.','Logró poner un límite sin culpa. Trabajamos la respiración antes de dormir.','Practicar la respiración 5 minutos por día.'],
+  ['Habló de la reunión del jueves y del miedo a equivocarse.','Menos autoexigencia que la sesión anterior. Aparece el tema del perfeccionismo.','Anotar tres cosas que salieron bien cada día.'],
+  ['Cómo se sintió en la escuela esta semana. Contó una situación con una compañera.','Se muestra más abierta. Se acordó seguir con la maestra para ver la atención en clase.','Traer el cuaderno de comunicados.'],
+  ['Recordó a su padre en una fecha especial. Hubo mucha emoción.','Pudo hablar de él sin quebrarse al final. Se refuerza la red de apoyo.','Caminar con su hermana una vez por semana.']];
+ [0,3,4,6,5].forEach((pi,idx)=>{const p=st.patients[pi];const ss=st.sessions.filter(x=>x.pid===p.id&&x.status==='asistio').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,idx<2?3:2);
+  ss.forEach((x,j)=>{const t=T[(idx+j)%T.length];st.notes.push({id:uid(),pid:p.id,date:x.date,topics:t[0],evo:t[1],next:t[2]})})});
+ return st}
 let S=load();
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.patients)return s}catch(e){}return seed()}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.patients){s.notes=s.notes||[];return s}}catch(e){}return seed()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function resetDemo(){if(confirm('Se vuelven a cargar los datos de ejemplo')){try{localStorage.removeItem(KEY)}catch(e){}S=load();tab='inicio';view()}}
 const pat=id=>S.patients.find(p=>p.id===id)||{name:'(borrado)',fee:0,phone:''};
@@ -192,27 +228,87 @@ function setStatus(id,st){const s=S.sessions.find(x=>x.id===id);s.status=st;save
 function delTurno(id){if(confirm('¿Quitar este turno?')){S.sessions=S.sessions.filter(s=>s.id!==id);save();view()}}
 
 /* ── Pacientes ── */
+const PRIV='<div class="priv"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><div><b>Tus datos no salen de este dispositivo.</b> Las fichas y las notas de sesión se guardan solo en este equipo, en tu navegador. No se envían a internet ni a ningún servidor. Por eso, hacé copias de seguridad seguido (en Más).</div></div>';
+const fdate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-AR'):'—';
+const age=d=>{if(!d)return '';const n=new Date(),b=new Date(d+'T12:00:00');let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a+' años'};
+function authInfo(p){if(!p.authTotal)return null;const used=S.sessions.filter(s=>s.pid===p.id&&s.status==='asistio'&&s.date>=p.authFrom).length;const left=p.authTotal-used;const exp=p.authExp&&p.authExp<iso(new Date());return{used,left,total:p.authTotal,exp}}
+function osPill(p){const a=authInfo(p);if(!p.os)return '<span class="pill">Particular</span>';if(!a)return `<span class="pill">${esc(p.os)}</span>`;
+ if(a.exp)return '<span class="pill bad">Autorización vencida</span>';if(a.left<=0)return '<span class="pill bad">Sin sesiones autorizadas</span>';if(a.left<=1)return `<span class="pill warn">Queda ${a.left} autorizada</span>`;return `<span class="pill ok">${a.left} sesiones autorizadas</span>`}
 function vPacientes(a){
  if(openPid)return vFicha(a);
  const q=(window._q||'').toLowerCase();
  const l=S.patients.filter(p=>p.name.toLowerCase().includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
- a.innerHTML=`<div class="between"><div><h1>Pacientes</h1><p class="sub" style="margin:0">${S.patients.length} en total</p></div><button class="b" onclick="newPat()">+ Nuevo paciente</button></div><div class="row" style="margin-bottom:10px"><input id="q" placeholder="Buscar paciente" value="${esc(window._q||'')}" oninput="window._q=this.value;vPacientes($('#app'));const e=$('#q');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div><div id="form"></div>`+
- l.map(p=>{const debt=S.sessions.filter(s=>s.pid===p.id&&s.status==='asistio'&&!s.paid).reduce((x,s)=>x+s.amount,0);
-  return `<div class="card between" onclick="openPid='${p.id}';view();scrollTo(0,0)" style="cursor:pointer"><div class="row" style="flex-wrap:nowrap">${avatar(p)}<div><b>${esc(p.name)}</b><div class="muted">${money(p.fee)} por sesión · ${esc(p.notes)}</div></div></div>${debt?`<span class="pill warn">Debe ${money(debt)}</span>`:'<span class="pill ok">Al día</span>'}</div>`}).join('')||'<div class="card muted">No hay pacientes con ese nombre.</div>';
+ a.innerHTML=`<div class="between"><div><h1>Pacientes</h1><p class="sub" style="margin:0">${S.patients.length} fichas</p></div><div class="row"><button class="b g" onclick="downAll('pdf')">Descargar todas (PDF)</button><button class="b g" onclick="downAll('doc')">Descargar todas (Word)</button><button class="b" onclick="newPat()">+ Nuevo paciente</button></div></div>${PRIV}<div class="row" style="margin-bottom:10px"><input id="q" placeholder="Buscar paciente" value="${esc(window._q||'')}" oninput="window._q=this.value;vPacientes($('#app'));const e=$('#q');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div><div id="form"></div>`+
+ l.map(p=>{const debt=S.sessions.filter(s=>s.pid===p.id&&s.status==='asistio'&&!s.paid).reduce((x,s)=>x+s.amount,0);const nn=S.notes.filter(n=>n.pid===p.id).length;
+  return `<div class="card between" onclick="openPid='${p.id}';view();scrollTo(0,0)" style="cursor:pointer"><div class="row" style="flex-wrap:nowrap">${avatar(p)}<div><b>${esc(p.name)}</b><div class="muted">${esc(p.motivo||p.notes||'')} · ${nn} nota${nn===1?'':'s'} de sesión</div></div></div><div class="row" style="justify-content:flex-end">${osPill(p)}${debt?`<span class="pill warn">Debe ${money(debt)}</span>`:'<span class="pill ok">Al día</span>'}</div></div>`}).join('')||'<div class="card muted">No hay pacientes con ese nombre.</div>';
 }
-function patForm(p){p=p||{name:'',phone:'',fee:25000,notes:''};return `<div class="card"><h3>${p.id?'Editar paciente':'Nuevo paciente'}</h3><div class="row"><div class="grow"><input id="pn" placeholder="Nombre y apellido" value="${esc(p.name)}"></div><div class="grow"><input id="pph" inputmode="tel" placeholder="Celular (sin 0 ni 15)" value="${esc(p.phone)}"></div><div class="grow"><input id="pf" type="number" inputmode="numeric" placeholder="Valor de la sesión $" value="${p.fee}"></div></div><div style="margin-top:8px"><input id="pno" placeholder="Notas (modalidad, días, quién paga)" value="${esc(p.notes)}"></div><div class="row" style="margin-top:8px"><button class="b" onclick="savePat('${p.id||''}')">Guardar</button><button class="b g" onclick="$('#form').innerHTML=''">Cancelar</button></div></div>`}
+function fl(label,id,val,attrs){return `<label class="f"><span>${label}</span><input id="${id}" value="${esc(val==null?'':val)}" ${attrs||''}></label>`}
+function ta(label,id,val){return `<label class="f"><span>${label}</span><textarea id="${id}" rows="3">${esc(val||'')}</textarea></label>`}
+function patForm(p){p=p||{name:'',phone:'',fee:25000,notes:'',dni:'',nac:'',os:'',osn:'',copago:0,authTotal:0,authFrom:iso(new Date()),authExp:'',motivo:'',dx:'',emerg:''};
+ return `<div class="card"><h3>${p.id?'Editar datos del paciente':'Nuevo paciente'}</h3>
+ <div class="row"><div class="grow">${fl('Nombre y apellido','pn',p.name)}</div><div class="grow">${fl('DNI','pdni',p.dni)}</div><div class="grow">${fl('Fecha de nacimiento','pnac',p.nac,'type="date"')}</div></div>
+ <div class="row" style="margin-top:10px"><div class="grow">${fl('Celular (sin 0 ni 15)','pph',p.phone,'inputmode="tel"')}</div><div class="grow">${fl('Valor de la sesión $','pf',p.fee,'type="number" inputmode="numeric"')}</div><div class="grow">${fl('Contacto de emergencia','pem',p.emerg)}</div></div>
+ <h3 style="margin:16px 0 8px">Obra social (dejá vacío si es particular)</h3>
+ <div class="row"><div class="grow">${fl('Obra social / prepaga','pos',p.os)}</div><div class="grow">${fl('N° de afiliado','posn',p.osn)}</div><div class="grow">${fl('Coseguro $','pco',p.copago||'','type="number" inputmode="numeric"')}</div></div>
+ <div class="row" style="margin-top:10px"><div class="grow">${fl('Sesiones autorizadas','pat',p.authTotal||'','type="number" inputmode="numeric"')}</div><div class="grow">${fl('Autorización desde','paf',p.authFrom,'type="date"')}</div><div class="grow">${fl('Autorización vence','pae',p.authExp,'type="date"')}</div></div>
+ <div style="margin-top:12px">${ta('Motivo de consulta','pmo',p.motivo)}</div><div style="margin-top:10px">${ta('Diagnóstico / impresión clínica','pdx',p.dx)}</div><div style="margin-top:10px">${fl('Notas internas (modalidad, días, quién paga)','pno',p.notes)}</div>
+ <div class="row" style="margin-top:14px"><button class="b" onclick="savePat('${p.id||''}')">Guardar</button><button class="b g" onclick="$('#form').innerHTML=''">Cancelar</button></div></div>`}
 function newPat(){$('#form').innerHTML=patForm();$('#pn').focus()}
 function savePat(id){const n=$('#pn').value.trim(),f=+$('#pf').value;if(!n||!(f>0)){alert('Falta el nombre o el valor de la sesión');return}
- const v={name:n,phone:$('#pph').value.replace(/\D/g,''),fee:f,notes:$('#pno').value.trim()};
+ const v={name:n,dni:$('#pdni').value.trim(),nac:$('#pnac').value,phone:$('#pph').value.replace(/\D/g,''),fee:f,emerg:$('#pem').value.trim(),os:$('#pos').value.trim(),osn:$('#posn').value.trim(),copago:+$('#pco').value||0,authTotal:+$('#pat').value||0,authFrom:$('#paf').value,authExp:$('#pae').value,motivo:$('#pmo').value.trim(),dx:$('#pdx').value.trim(),notes:$('#pno').value.trim()};
  if(id)Object.assign(S.patients.find(p=>p.id===id),v);else S.patients.push({id:uid(),...v});save();view()}
 function vFicha(a){const p=S.patients.find(x=>x.id===openPid);if(!p){openPid=null;return view()}
  const ss=S.sessions.filter(s=>s.pid===p.id&&s.status!=='programado').sort((x,y)=>y.date.localeCompare(x.date));
  const debt=ss.filter(s=>s.status==='asistio'&&!s.paid).reduce((x,s)=>x+s.amount,0);
- a.innerHTML=`<button class="b g s" onclick="openPid=null;view()">← Pacientes</button><div class="between" style="margin:12px 0"><h2 style="margin:0">${esc(p.name)}</h2><div class="row"><button class="b g s" onclick="$('#form').innerHTML=patForm(S.patients.find(x=>x.id==='${p.id}'))">Editar</button><button class="b r s" onclick="delPat('${p.id}')">Borrar</button></div></div><div id="form"></div>
- <div class="card"><div class="muted">${esc(p.notes)||'Sin notas'}</div><div style="margin-top:8px">Sesión: <b>${money(p.fee)}</b> · Celular: ${esc(p.phone)||'—'} · ${debt?`<span class="pill warn">Debe ${money(debt)}</span>`:'<span class="pill ok">Al día</span>'}</div></div>
- <h3>Historial de sesiones</h3>`+(ss.length?`<div class="card"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Pago</th><th class="n"></th></tr></thead><tbody>${ss.map(s=>`<tr><td>${new Date(s.date+'T12:00:00').toLocaleDateString('es-AR')}</td><td>${stPill(s.status)}</td><td>${s.status!=='asistio'?'—':s.paid?`<span class="pill ok">${esc(s.method||'Pagado')}</span>`:'<span class="pill warn">Pendiente</span>'}</td><td class="n">${s.status==='asistio'&&!s.paid?`<button class="b s" onclick="cobrar('${s.id}','Efectivo')">Cobrar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card muted">Todavía no tiene sesiones.</div>');
+ const nts=S.notes.filter(n=>n.pid===p.id).sort((x,y)=>y.date.localeCompare(x.date));
+ const noted=new Set(nts.map(n=>n.date));
+ const missing=ss.filter(s=>s.status==='asistio'&&!noted.has(s.date));
+ const au=authInfo(p);
+ a.innerHTML=`<button class="b g s" onclick="openPid=null;view()">← Pacientes</button>
+ <div class="between" style="margin:12px 0"><div class="row" style="flex-wrap:nowrap">${avatar(p)}<div><h1 style="margin:0;font-size:30px">${esc(p.name)}</h1><div class="muted">${p.nac?age(p.nac)+' · ':''}${p.dni?'DNI '+esc(p.dni)+' · ':''}${money(p.fee)} por sesión</div></div></div>
+ <div class="row"><button class="b" onclick="downOne('${p.id}','pdf')">Descargar ficha (PDF)</button><button class="b g" onclick="downOne('${p.id}','doc')">Descargar (Word)</button><button class="b g" onclick="$('#form').innerHTML=patForm(S.patients.find(x=>x.id==='${p.id}'));scrollTo(0,0)">Editar datos</button><button class="b r" onclick="delPat('${p.id}')">Borrar</button></div></div>${PRIV}<div id="form"></div>
+ <div class="grid g2" style="grid-template-columns:1fr 1fr">
+  <div class="card"><h3>Datos del paciente</h3><table class="tbl2"><tr><td>Celular</td><td>${esc(p.phone)||'—'}</td></tr><tr><td>Nacimiento</td><td>${fdate(p.nac)}</td></tr><tr><td>Contacto de emergencia</td><td>${esc(p.emerg)||'—'}</td></tr><tr><td>Motivo de consulta</td><td>${esc(p.motivo)||'—'}</td></tr><tr><td>Diagnóstico / impresión</td><td>${esc(p.dx)||'—'}</td></tr><tr><td>Notas internas</td><td>${esc(p.notes)||'—'}</td></tr></table></div>
+  <div class="card"><div class="between"><h3 style="margin:0">Obra social</h3>${osPill(p)}</div>${p.os?`<table class="tbl2" style="margin-top:10px"><tr><td>Cobertura</td><td>${esc(p.os)} · afiliado ${esc(p.osn)||'—'}</td></tr><tr><td>Coseguro</td><td>${p.copago?money(p.copago):'Sin coseguro'}</td></tr>${au?`<tr><td>Autorización</td><td>${au.used} de ${au.total} sesiones usadas</td></tr><tr><td>Vence</td><td>${fdate(p.authExp)}${au.exp?' <span class="pill bad">vencida</span>':''}</td></tr>`:''}</table>${au?`<div class="sbar2"><i style="width:${Math.min(100,au.used/au.total*100)}%"></i></div>`:''}`:'<p class="muted" style="margin:10px 0 0">Paciente particular. Cargá los datos de obra social en “Editar datos” si corresponde.</p>'}
+  <div style="margin-top:12px">${debt?`<span class="pill warn">Debe ${money(debt)}</span>`:'<span class="pill ok">Pagos al día</span>'}</div></div>
+ </div>
+ <div class="between" style="margin:8px 0 10px"><h2 style="margin:0">Notas de sesión</h2><button class="b" onclick="newNote('${p.id}','')">+ Nueva nota</button></div><div id="nform"></div>
+ ${missing.length?`<div class="card" style="background:var(--butter);border-color:#f2e2a0"><b>Sesiones sin nota (${missing.length})</b><div class="row" style="margin-top:8px">${missing.slice(0,6).map(s=>`<button class="b s g" onclick="newNote('${p.id}','${s.date}')">Agregar nota del ${fdate(s.date)}</button>`).join('')}</div></div>`:''}
+ ${nts.length?nts.map(n=>noteCard(n)).join(''):'<div class="card muted">Todavía no hay notas. Agregá una por cada sesión: qué hablaron, cómo viene y qué queda para la próxima.</div>'}
+ <h3 style="margin:18px 0 8px">Asistencia y pagos</h3>`+(ss.length?`<div class="card"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Pago</th><th class="n"></th></tr></thead><tbody>${ss.map(s=>`<tr><td>${fdate(s.date)}</td><td>${stPill(s.status)}</td><td>${s.status!=='asistio'?'—':s.paid?`<span class="pill ok">${esc(s.method||'Pagado')}</span>`:'<span class="pill warn">Pendiente</span>'}</td><td class="n">${s.status==='asistio'&&!s.paid?`<button class="b s" onclick="cobrar('${s.id}','Efectivo')">Cobrar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card muted">Todavía no tiene sesiones.</div>');
 }
-function delPat(id){if(confirm('¿Borrar este paciente y todas sus sesiones?')){S.patients=S.patients.filter(p=>p.id!==id);S.sessions=S.sessions.filter(s=>s.pid!==id);save();openPid=null;view()}}
+function noteCard(n){return `<div class="card note"><div class="between"><b style="font:500 17px var(--serif)">${fdate(n.date)}</b><div class="row"><button class="b g s" onclick="editNote('${n.id}')">Editar</button><button class="b r s" onclick="delNote('${n.id}')">Borrar</button></div></div><p class="nl"><b>De qué hablamos:</b> ${esc(n.topics)||'—'}</p><p class="nl"><b>Cómo viene / observaciones:</b> ${esc(n.evo)||'—'}</p><p class="nl"><b>Para la próxima:</b> ${esc(n.next)||'—'}</p></div>`}
+function noteForm(n){return `<div class="card"><h3>${n.id?'Editar nota':'Nueva nota de sesión'}</h3><div class="row"><div class="grow" style="max-width:220px">${fl('Fecha de la sesión','nd',n.date,'type="date"')}</div></div><div style="margin-top:10px">${ta('De qué hablamos','nt',n.topics)}</div><div style="margin-top:10px">${ta('Cómo viene / observaciones','ne',n.evo)}</div><div style="margin-top:10px">${ta('Para la próxima sesión','nx',n.next)}</div><div class="row" style="margin-top:12px"><button class="b" onclick="saveNote('${n.id||''}','${n.pid}')">Guardar nota</button><button class="b g" onclick="$('#nform').innerHTML=''">Cancelar</button></div></div>`}
+function newNote(pid,date){$('#nform').innerHTML=noteForm({pid,date:date||iso(new Date()),topics:'',evo:'',next:''});$('#nt').focus();$('#nform').scrollIntoView({behavior:'smooth',block:'center'})}
+function editNote(id){const n=S.notes.find(x=>x.id===id);$('#nform').innerHTML=noteForm(n);$('#nform').scrollIntoView({behavior:'smooth',block:'center'})}
+function saveNote(id,pid){const v={date:$('#nd').value,topics:$('#nt').value.trim(),evo:$('#ne').value.trim(),next:$('#nx').value.trim()};if(!v.date||!(v.topics||v.evo||v.next)){alert('Poné la fecha y al menos algo de lo que hablaron');return}
+ if(id)Object.assign(S.notes.find(n=>n.id===id),v);else S.notes.push({id:uid(),pid,...v});save();view()}
+function delNote(id){if(confirm('¿Borrar esta nota de sesión?')){S.notes=S.notes.filter(n=>n.id!==id);save();view()}}
+function delPat(id){if(confirm('¿Borrar este paciente, sus sesiones y todas sus notas? No se puede deshacer.')){S.patients=S.patients.filter(p=>p.id!==id);S.sessions=S.sessions.filter(s=>s.pid!==id);S.notes=S.notes.filter(n=>n.pid!==id);save();openPid=null;view()}}
+
+/* ── Descargas de fichas ── */
+const H=t=>esc(t).replace(/\n/g,'<br>');
+function fichaHtml(p){const nts=S.notes.filter(n=>n.pid===p.id).sort((x,y)=>x.date.localeCompare(y.date));const ss=S.sessions.filter(s=>s.pid===p.id&&s.status!=='programado').sort((x,y)=>x.date.localeCompare(y.date));const au=authInfo(p);
+ return `<section class="fx"><h1>Ficha de paciente</h1><h2>${H(p.name)}</h2>
+ <table><tr><td>DNI</td><td>${H(p.dni)||'—'}</td><td>Nacimiento</td><td>${fdate(p.nac)}${p.nac?' ('+age(p.nac)+')':''}</td></tr><tr><td>Celular</td><td>${H(p.phone)||'—'}</td><td>Emergencia</td><td>${H(p.emerg)||'—'}</td></tr>
+ <tr><td>Cobertura</td><td>${p.os?H(p.os)+' · afiliado '+H(p.osn):'Particular'}</td><td>Valor de la sesión</td><td>${money(p.fee)}${p.copago?' · coseguro '+money(p.copago):''}</td></tr>${au?`<tr><td>Autorización</td><td>${au.used} de ${au.total} sesiones usadas</td><td>Vence</td><td>${fdate(p.authExp)}</td></tr>`:''}</table>
+ <h3>Motivo de consulta</h3><p>${H(p.motivo)||'—'}</p><h3>Diagnóstico / impresión clínica</h3><p>${H(p.dx)||'—'}</p>${p.notes?`<h3>Notas internas</h3><p>${H(p.notes)}</p>`:''}
+ <h3>Notas de sesión (${nts.length})</h3>${nts.map(n=>`<div class="nt"><b>${fdate(n.date)}</b><p><u>De qué hablamos:</u> ${H(n.topics)||'—'}</p><p><u>Cómo viene:</u> ${H(n.evo)||'—'}</p><p><u>Para la próxima:</u> ${H(n.next)||'—'}</p></div>`).join('')||'<p>Sin notas registradas.</p>'}
+ <h3>Asistencia</h3><p>${ss.map(s=>fdate(s.date)+' — '+({asistio:'Asistió',falto:'Faltó',cancelado:'Canceló'})[s.status]).join(' · ')||'Sin sesiones.'}</p>
+ <p class="ft">Documento confidencial. Generado con GestiónPro el ${new Date().toLocaleDateString('es-AR')}.</p></section>`}
+const FCSS='body{font-family:Georgia,serif;color:#222;line-height:1.5}h1{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#6a5acd;margin:0}h2{font-size:26px;margin:2px 0 12px}h3{font-size:15px;margin:16px 0 4px;border-bottom:1px solid #ddd;padding-bottom:3px}table{width:100%;border-collapse:collapse}td{padding:4px 6px;border:1px solid #e3e3e3;font-size:13px}td:nth-child(odd){background:#f6f4ff;width:18%}p{margin:3px 0;font-size:13.5px}.nt{border-left:3px solid #c9bdf5;padding:2px 10px;margin:8px 0}.ft{margin-top:24px;font-size:11px;color:#777}section.fx{page-break-after:always}section.fx:last-child{page-break-after:auto}';
+function printDoc(html){$('#pdoc').innerHTML=`<style>${FCSS}</style>`+html;document.body.classList.add('printing');setTimeout(()=>{print();document.body.classList.remove('printing');$('#pdoc').innerHTML=''},60)}
+function saveDoc(html,name){const b=new Blob([`<html><head><meta charset="utf-8"><style>${FCSS}</style></head><body>${html}</body></html>`],{type:'application/msword'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+const slug=n=>n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function downOne(id,fmt){const p=S.patients.find(x=>x.id===id);if(fmt==='pdf')printDoc(fichaHtml(p));else saveDoc(fichaHtml(p),'ficha-'+slug(p.name)+'.doc')}
+function downAll(fmt){const html=S.patients.slice().sort((x,y)=>x.name.localeCompare(y.name)).map(fichaHtml).join('');if(fmt==='pdf')printDoc(html);else saveDoc(html,'fichas-todos-los-pacientes.doc')}
+
+/* ── Bloqueo con PIN ── */
+async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gp:'+t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=0;for(const c of 'gp:'+t)h=(h*31+c.charCodeAt(0))|0;return 'x'+h}}
+function showLock(){const l=$('#lock');l.classList.remove('hide');l.innerHTML=`<div class="lockbox"><div class="brand" style="justify-content:center">GestiónPro<i>✦</i></div><p class="muted">Ingresá tu PIN para abrir las fichas.</p><input id="lpin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="b" style="width:100%;margin-top:10px" onclick="tryPin()">Entrar</button><p id="lerr" class="muted" style="color:#9D174D;min-height:18px"></p></div>`;$('#lpin').focus();$('#lpin').onkeydown=e=>{if(e.key==='Enter')tryPin()}}
+async function tryPin(){if(await sha($('#lpin').value)===S.pin){$('#lock').classList.add('hide');$('#lock').innerHTML=''}else{$('#lerr').textContent='PIN incorrecto';$('#lpin').value=''}}
+async function setPin(){const v=$('#npin').value.trim();if(!/^\d{4,8}$/.test(v)){alert('El PIN tiene que ser de 4 a 8 números');return}S.pin=await sha(v);save();alert('Listo. Se va a pedir el PIN cada vez que abras GestiónPro en este dispositivo.');view()}
+function clearPin(){if(confirm('¿Sacar el bloqueo con PIN?')){S.pin='';save();view()}}
 
 /* ── Cobros ── */
 function cobrar(id,method){const s=S.sessions.find(x=>x.id===id);s.paid=true;s.method=method;save();view()}
@@ -246,11 +342,12 @@ function vInforme(a){
 }
 
 /* ── Más ── */
-function vMas(a){a.innerHTML=`<h1>Más</h1><p class="sub">Copia de seguridad y contacto.</p><div class="card"><h3>Copia de seguridad</h3><p class="muted">En la demo, los datos están en este dispositivo.</p><div class="row"><button class="b" onclick="exp()">Bajar copia</button><button class="b g" onclick="$('#imp').click()">Restaurar</button></div><input id="imp" type="file" accept=".json" class="hide" onchange="imp(this)"></div>
+function vMas(a){a.innerHTML=`<h1>Más</h1><p class="sub">Privacidad, copia de seguridad y contacto.</p>${PRIV}<div class="card"><h3>Bloqueo con PIN</h3><p class="muted">${S.pin?'El bloqueo está activo: se pide el PIN al abrir la app en este dispositivo.':'Pedí un PIN al abrir la app, para que nadie más que vos mire las fichas si comparten la compu o el celular.'} Es una barrera de acceso: no reemplaza cuidar el dispositivo.</p><div class="row"><div class="grow" style="max-width:200px"><input id="npin" type="password" inputmode="numeric" placeholder="PIN de 4 a 8 números" autocomplete="off"></div><button class="b" onclick="setPin()">${S.pin?'Cambiar PIN':'Activar PIN'}</button>${S.pin?'<button class="b r" onclick="clearPin()">Sacar PIN</button>':''}</div></div><div class="card"><h3>Copia de seguridad</h3><p class="muted">Incluye pacientes, sesiones y notas. El archivo queda en tu equipo: guardalo en un lugar seguro, porque tiene información sensible.</p><div class="row"><button class="b" onclick="exp()">Bajar copia</button><button class="b g" onclick="$('#imp').click()">Restaurar</button></div><input id="imp" type="file" accept=".json" class="hide" onchange="imp(this)"></div>
  <div class="card"><h3>GestiónPro</h3><p class="muted">Lo hace Rigel Studio ✦ en San Juan. Pensado para psicólogos, nutricionistas, kinesiólogos y otros profesionales independientes: turnos, pacientes, cobros e informe mensual en un solo lugar. ¿Lo querés con tu logo y tus datos? Escribinos por WhatsApp.</p><a class="b" target="_blank" rel="noopener" href="https://wa.me/5492645048401">Hablar con Rigel</a></div>
  <button class="b r" onclick="resetDemo()">Reiniciar demo</button>`}
 function exp(){const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gestionpro-copia.json';a.click()}
-function imp(el){const f=el.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.patients)||!Array.isArray(d.sessions))throw 0;S={patients:d.patients,sessions:d.sessions};save();tab='inicio';view()}catch(e){alert('Ese archivo no es una copia válida')}})}
+function imp(el){const f=el.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.patients)||!Array.isArray(d.sessions))throw 0;S={patients:d.patients,sessions:d.sessions,notes:d.notes||[],pin:d.pin||''};save();tab='inicio';view()}catch(e){alert('Ese archivo no es una copia válida')}})}
+if(S.pin)showLock();
 view();
 </script>
 </body>
