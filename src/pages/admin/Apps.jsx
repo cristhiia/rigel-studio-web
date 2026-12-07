@@ -15,10 +15,14 @@ const APPS = [
     who: 'Kioscos, almacenes, minimercados y drugstores con 1 a 3 empleados que hoy llevan los precios en un cuaderno, en el Excel o de memoria.',
     pain: 'Con la inflación el costo cambia todas las semanas. Si no subís el precio al mismo ritmo, vendés con pérdida sin darte cuenta.',
     how: [
-      'Cargás cada producto con su costo y tu margen: el precio de venta se calcula solo.',
-      'Cuando suben los proveedores, “Aumento masivo” actualiza cientos de precios de una vez (por categoría o todos) y redondea.',
-      'La caja se maneja tocando el producto cada vez que vendés: descuenta stock y muestra cuánto se vendió y cuánto se ganó.',
-      'Avisa qué hay que reponer y arma la lista de precios lista para mandar por WhatsApp.',
+      'Cargás cada producto con su costo y tu margen: el precio de venta se calcula solo, con límites de precio mínimo y tope por producto.',
+      'Cuando suben los proveedores, “Aumento masivo” actualiza los precios de un preventista o una categoría de una vez, y te arma la lista de carteles para cambiar.',
+      'Stock con mínimos y máximos: avisa qué falta y arma el pedido de cada preventista, listo para mandar por WhatsApp.',
+      'Preventistas con su zona y sus productos, y listado de stock por preventista.',
+      'Ranking y gráficos de lo que más se vende, por producto y por zona.',
+      'Códigos de barras internos con etiquetas para imprimir, para lo que no trae código (fiambre, maní, supremas).',
+      'Caja: tocás el producto cada vez que vendés y al cierre del turno ves si la plata cierra.',
+      'Precio de referencia del súper (Carrefour, Jumbo) para saber si estás caro o regalando.',
     ],
     pitch: '“Subí todos los precios de tu kiosco en 30 segundos y sabé cuánto ganaste hoy.”',
     objections: [
