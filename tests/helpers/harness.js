@@ -19,6 +19,7 @@ export const SECRETS = [ENV.MP_ACCESS_TOKEN, ENV.MP_WEBHOOK_SECRET, ENV.SUPABASE
 export const USERS = {
   'tok-admin': { email: 'Cris@Rigel.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
   'tok-unverified': { email: 'cris@rigel.com', email_confirmed_at: null },
+  'tok-vendedora': { email: 'Vera@Rigel.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
   'tok-other': { email: 'ana@mail.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
 }
 

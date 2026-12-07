@@ -9,12 +9,15 @@ import Subscribers from './Subscribers';
 import Settings from './Settings';
 import Crm from './Crm';
 import Ads from './Ads';
+import Apps from './Apps';
 import { Btn, Notice } from './adminUi';
 
 // /admin — panel de gestión (Productos | Publicidad | Cobros | Suscriptores | Ajustes). Sin sesión o sin permiso (el servidor
 // responde 404) vuelve a la home sin explicar por qué.
 
-const TABS = [['productos', 'Productos'], ['publicidad', 'Publicidad'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
+const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['publicidad', 'Publicidad'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
+// La vendedora (VENDEDORA_EMAILS) solo ve las apps y la publicidad: nada de cobros ni ingresos.
+const TABS_VENDEDORA = [['apps', 'Apps'], ['publicidad', 'Publicidad']];
 const TYPE_LABEL = { subscription: 'Suscripción', one_time: 'Pago único' };
 const ORDER_STATUS = {
   created: 'Iniciado',
@@ -155,6 +158,7 @@ export default function Admin() {
       if (cancelled) return;
       setClient(c);
       setEmail(session.user && session.user.email);
+      if (summary.role === 'vendedora') setTab('apps');
       setData(summary);
     })();
     return () => { cancelled = true; };
@@ -184,9 +188,12 @@ export default function Admin() {
   // Mientras verifica: pantalla vacía (no anticipa nada del panel).
   if (!data) return <div style={{ minHeight: '100vh', background: '#0A0E1A' }} />;
 
-  const t = data.totals;
-  const names = Object.fromEntries(data.products.map(p => [p.slug, p.name]));
-  const hasOneTime = data.products.some(p => p.billing_type === 'one_time');
+  const isSeller = data.role === 'vendedora';
+  const tabs = isSeller ? TABS_VENDEDORA : TABS;
+  const t = data.totals || {};
+  const products = data.products || [];
+  const names = Object.fromEntries(products.map(p => [p.slug, p.name]));
+  const hasOneTime = products.some(p => p.billing_type === 'one_time');
 
   return (
     <AdminShell
@@ -223,7 +230,7 @@ export default function Admin() {
 
       <section style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 16px 96px' }}>
         <div role="tablist" aria-label="Secciones" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 28 }}>
-          {TABS.map(([id, label]) => (
+          {tabs.map(([id, label]) => (
             <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)} style={{ flex: '1 1 0', minWidth: 0, padding: '10px 4px', fontSize: '0.95rem' }}>{label}</Btn>
           ))}
         </div>
@@ -233,14 +240,15 @@ export default function Admin() {
             ? <Notice kind="error">{crmError}. Si recién se publicó esta versión, falta aplicar la migración del CRM.</Notice>
             : <p style={{ color: CREAM_85 }}>Cargando…</p>
         )}
-        {tab === 'productos' && crm && (
+        {tab === 'apps' && <Apps role={data.role} />}
+        {tab === 'productos' && !isSeller && crm && (
           <Crm client={client} crm={crm} billing={data.products} onReload={reloadCrm} onOpenAds={openAds} />
         )}
         {tab === 'publicidad' && crm && (
           <Ads key={adsProduct} client={client} crm={crm} onReload={reloadCrm} initialProduct={adsProduct} />
         )}
 
-        {tab === 'resumen' && (
+        {tab === 'resumen' && !isSeller && (
           <>
         <h1 style={{ ...h1, fontSize: 'clamp(2rem, 5vw, 2.8rem)' }}>Cobros</h1>
         <p style={{ color: CREAM_85, margin: '12px 0 32px' }}>
@@ -266,14 +274,14 @@ export default function Admin() {
           </>
         )}
 
-        {tab === 'suscriptores' && (
+        {tab === 'suscriptores' && !isSeller && (
           <>
             <h1 style={{ ...h1, fontSize: 'clamp(2rem, 5vw, 2.8rem)', marginBottom: 20 }}>Suscriptores</h1>
             <Subscribers client={client} products={data.products} />
           </>
         )}
 
-        {tab === 'ajustes' && (
+        {tab === 'ajustes' && !isSeller && (
           <>
             <h1 style={{ ...h1, fontSize: 'clamp(2rem, 5vw, 2.8rem)', marginBottom: 20 }}>Ajustes</h1>
             <Settings client={client} />

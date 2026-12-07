@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F2557">
+<title>KioscoPro · Demo</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#FAFAF7;--ink:#14213D;--navy:#0F2557;--soft:#D9EBF6;--line:#E3E6EC;--ok:#1E7A4F;--bad:#B3261E;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:var(--navy);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font:600 18px Georgia,serif}header small{opacity:.7}
+main{padding:14px;max-width:720px;margin:auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font:600 13px inherit;color:#667}
+nav button.on{color:var(--navy);box-shadow:inset 0 3px var(--navy)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+button.b{padding:12px 14px;border:0;border-radius:10px;background:var(--navy);color:#fff;font:600 15px inherit}
+button.g{background:var(--soft);color:var(--navy)}button.r{background:#fbe9e7;color:var(--bad)}
+.p{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.price{font-weight:700;font-size:18px;white-space:nowrap}
+.muted{color:#667;font-size:13px}.tot{font:700 32px Georgia,serif}
+.sale{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;font:inherit;color:inherit}
+.sale:active{background:var(--soft)}
+.low{color:var(--bad)}.hide{display:none}
+h2{font:600 18px Georgia,serif;margin:6px 0 10px}
+</style>
+</head>
+<body>
+<header><h1>KioscoPro</h1><small id="sub">Precios al día · caja simple</small></header>
+<div id="demo-banner" style="background:#FFF4D6;color:#5a4300;font:600 13px system-ui;padding:8px 14px;text-align:center">Demo con datos de ejemplo · probá todo sin miedo, no se guarda nada fuera de este dispositivo · <a href="#" onclick="resetDemo();return false" style="color:#0F2557">Reiniciar demo</a></div>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const uid=()=>Math.random().toString(36).slice(2,9);
+const KEY='kioscopro.demo.v1';
+const $=s=>document.querySelector(s);
+const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
+const DEMO=[
+['Coca-Cola 500ml','Bebidas',900,40,24],['Coca-Cola 1.5L','Bebidas',1900,35,18],['Agua 500ml','Bebidas',500,60,30],['Cerveza Quilmes 1L','Bebidas',1800,38,36],['Fernet Branca 750','Bebidas',9800,30,6],['Gatorade 500ml','Bebidas',1200,45,14],['Speed 250ml','Bebidas',1100,50,20],
+['Alfajor Jorgito','Golosinas',450,55,40],['Alfajor Havanna','Golosinas',1500,50,12],['Chicle Beldent','Golosinas',300,70,50],['Caramelos Sugus','Golosinas',250,80,60],['Chocolate Milka 55g','Golosinas',1300,45,22],['Bon o Bon','Golosinas',200,90,70],
+['Marlboro box','Cigarrillos',3000,12,20],['Lucky Strike box','Cigarrillos',2800,12,16],['Philip Morris box','Cigarrillos',2700,12,14],['Encendedor Bic','Cigarrillos',700,80,25],
+['Papas Lays','Snacks',1100,45,15],['Doritos 90g','Snacks',1300,45,12],['Maní salado','Snacks',600,60,2],['Palitos salados','Snacks',500,65,18],
+['Yerba 1kg','Almacén',3200,25,10],['Azúcar 1kg','Almacén',1100,22,12],['Leche 1L','Almacén',1250,20,24],['Pan lactal','Almacén',1800,30,8],['Galletitas Oreo','Almacén',1400,40,16],['Fideos Matarazzo','Almacén',1000,28,20],['Aceite 900ml','Almacén',2300,22,3],
+['Papel higiénico x4','Limpieza',2200,35,9],['Jabón en polvo 400g','Limpieza',2600,30,5],['Lavandina 1L','Limpieza',900,40,11]];
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.items)return s}catch(e){}return seed()}
+function seed(){const st={items:[],sales:[],log:[],round:50};DEMO.forEach(d=>st.items.push({id:uid(),name:d[0],cat:d[1],cost:d[2],margin:d[3],stock:d[4]}));
+ const now=Date.now();for(let day=1;day<=6;day++){const n=14+((day*7)%11);for(let k=0;k<n;k++){const it=st.items[(day*13+k*7)%st.items.length];const price=Math.ceil(it.cost*(1+it.margin/100)/50)*50;st.sales.push({t:now-day*86400000+k*60000,id:it.id,price,cost:it.cost})}}
+ st.log.push('Aumento de ejemplo · +8% · Bebidas (7)');return st}
+function resetDemo(){if(confirm('Se vuelven a cargar los datos de ejemplo')){localStorage.removeItem(KEY);S=load();tab='precios';view()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const rnd=(v)=>{const r=S.round||1;return Math.ceil(v/r)*r};
+const priceOf=i=>rnd(i.cost*(1+i.margin/100));
+let tab='precios',q='';
+
+function addItem(name,cat,cost,margin,stock){S.items.push({id:uid(),name,cat:cat||'General',cost:+cost,margin:+margin,stock:+stock||0});save()}
+
+function view(){
+ const nav=[['precios','Precios'],['aumento','Aumento'],['caja','Caja'],['lista','Lista'],['mas','Más']];
+ $('#nav').innerHTML=nav.map(([k,t])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';view()">${t}</button>`).join('');
+ const a=$('#app');
+ if(!S.items.length&&tab!=='mas'){a.innerHTML=`<div class="card"><h2>Bienvenido</h2><p>Cargá tus productos o probá con ejemplos para ver cómo funciona.</p><div class="row"><button class="b" onclick="demo()">Probar con ejemplos</button><button class="b g" onclick="tab='precios';openNew()">Cargar el mío</button></div></div><div id="form"></div>`;return}
+ ({precios:vPrecios,aumento:vAumento,caja:vCaja,lista:vLista,mas:vMas})[tab](a);
+}
+function demo(){DEMO.forEach(d=>addItem(...d));view()}
+
+function vPrecios(a){
+ const l=S.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase())).sort((x,y)=>x.name.localeCompare(y.name));
+ a.innerHTML=`<div class="row"><input id="q" placeholder="Buscar producto" value="${q}" oninput="q=this.value;vPrecios($('#app'));$('#q').focus()"><button class="b" style="flex:0 0 auto" onclick="openNew()">+ Nuevo</button></div><div id="form"></div>${lowCard()}<p class="muted">${S.items.length} productos. Tocá uno para editar.</p>`+
+ l.map(i=>`<div class="card p" onclick="edit('${i.id}')"><div><b>${esc(i.name)}</b><div class="muted">${esc(i.cat)} · costo ${money(i.cost)} · margen ${i.margin}%${i.stock<=3?` · <span class="low">stock ${i.stock}</span>`:` · stock ${i.stock}`}</div></div><div class="price">${money(priceOf(i))}</div></div>`).join('');
+}
+function lowCard(){const l=S.items.filter(i=>i.stock<=3);return l.length?`<div class="card" style="border-color:#f0b4ae"><b class="low">Hay que reponer (${l.length})</b><div class="muted">${l.map(i=>esc(i.name)+' ('+i.stock+')').join(' · ')}</div></div>`:''}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function formHtml(i){i=i||{name:'',cat:'',cost:'',margin:40,stock:0};
+ return `<div class="card"><div class="row"><input id="fn" placeholder="Nombre" value="${esc(i.name)}"><input id="fc" placeholder="Categoría" value="${esc(i.cat)}"></div><div class="row" style="margin-top:8px"><input id="fk" type="number" inputmode="decimal" placeholder="Costo $" value="${i.cost}"><input id="fm" type="number" inputmode="decimal" placeholder="Margen %" value="${i.margin}"><input id="fs" type="number" inputmode="numeric" placeholder="Stock" value="${i.stock}"></div><div class="row" style="margin-top:8px"><button class="b" onclick="saveForm('${i.id||''}')">Guardar</button>${i.id?`<button class="b r" onclick="delItem('${i.id}')">Borrar</button>`:''}<button class="b g" onclick="$('#form').innerHTML=''">Cancelar</button></div></div>`}
+function openNew(){const f=$('#form');if(f){f.innerHTML=formHtml();$('#fn').focus()}else{tab='precios';view();openNew()}}
+function edit(id){$('#form').innerHTML=formHtml(S.items.find(i=>i.id===id));scrollTo(0,0)}
+function saveForm(id){const n=$('#fn').value.trim(),k=+$('#fk').value;if(!n||!(k>=0)||$('#fk').value===''){alert('Falta nombre o costo');return}
+ const v=[n,$('#fc').value.trim(),k,+$('#fm').value||0,+$('#fs').value||0];
+ if(id){Object.assign(S.items.find(i=>i.id===id),{name:v[0],cat:v[1]||'General',cost:v[2],margin:v[3],stock:v[4]});save()}else addItem(...v);view()}
+function delItem(id){if(confirm('¿Borrar este producto?')){S.items=S.items.filter(i=>i.id!==id);save();view()}}
+
+function cats(){return[...new Set(S.items.map(i=>i.cat))].sort()}
+function vAumento(a){
+ a.innerHTML=`<h2>Aumento masivo</h2><div class="card"><p class="muted">Subí el costo de muchos productos de una vez. El precio de venta se recalcula con tu margen y se redondea.</p>
+ <select id="ac"><option value="">Todos los productos</option>${cats().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+ <div class="row" style="margin-top:8px"><input id="ap" type="number" inputmode="decimal" placeholder="Aumento % (ej: 8)"><select id="ar"><option value="1">Redondeo $1</option><option value="10">$10</option><option value="50">$50</option><option value="100">$100</option></select></div>
+ <div id="prev" class="muted" style="margin:8px 0"></div>
+ <button class="b" style="width:100%" onclick="applyUp()">Aplicar aumento</button></div>
+ <div class="card"><b>Historial</b>${(S.log.length?S.log.slice().reverse().slice(0,8).map(l=>`<div class="muted">${l}</div>`).join(''):'<div class="muted">Todavía sin aumentos.</div>')}</div>`;
+ $('#ar').value=S.round;['ac','ap','ar'].forEach(id=>$('#'+id).oninput=prev);prev();
+}
+function sel(){const c=$('#ac').value;return S.items.filter(i=>!c||i.cat===c)}
+function prev(){const p=+$('#ap').value||0,l=sel();S.round=+$('#ar').value;
+ $('#prev').textContent=p?`Afecta ${l.length} productos. Ejemplo: ${l[0]?esc(l[0].name)+' pasa de '+money(priceOf(l[0]))+' a '+money(rnd(l[0].cost*(1+p/100)*(1+l[0].margin/100))):''}`:''}
+function applyUp(){const p=+$('#ap').value;if(!(p>0)||p>100){alert('Poné un porcentaje entre 0 y 100');return}
+ const l=sel();if(!confirm(`Subir ${p}% el costo de ${l.length} productos?`))return;
+ l.forEach(i=>i.cost=Math.round(i.cost*(1+p/100)*100)/100);
+ S.log.push(`${new Date().toLocaleDateString('es-AR')} · +${p}% · ${$('#ac').value||'todos'} (${l.length})`);save();tab='precios';view()}
+
+function today(){const d=new Date().toDateString();return S.sales.filter(s=>new Date(s.t).toDateString()===d)}
+function vCaja(a){
+ const t=today(),tot=t.reduce((s,x)=>s+x.price,0),gan=t.reduce((s,x)=>s+x.price-x.cost,0);
+ a.innerHTML=`<div class="card"><div class="muted">Vendido hoy</div><div class="tot">${money(tot)}</div><div class="muted">${t.length} ventas · ganancia estimada ${money(gan)}</div><div class="row" style="margin-top:8px"><button class="b g" onclick="undo()">Deshacer última</button><button class="b g" onclick="closeDay()">Cerrar día</button></div></div>${weekCard()}<p class="muted">Tocá el producto cada vez que vendés.</p>`+
+ S.items.slice().sort((x,y)=>x.name.localeCompare(y.name)).map(i=>`<button class="sale" onclick="sell('${i.id}')"><span>${esc(i.name)}<br><span class="muted">stock ${i.stock}</span></span><b>${money(priceOf(i))}</b></button>`).join('');
+}
+function weekCard(){const out=[];for(let d=0;d<7;d++){const day=new Date(Date.now()-d*86400000).toDateString();const v=S.sales.filter(x=>new Date(x.t).toDateString()===day);out.push([d===0?'Hoy':d===1?'Ayer':new Date(Date.now()-d*86400000).toLocaleDateString('es-AR',{weekday:'short',day:'numeric'}),v.reduce((a,x)=>a+x.price,0),v.length])}
+ const max=Math.max(1,...out.map(o=>o[1]));return `<div class="card"><b>Últimos 7 días</b>`+out.map(o=>`<div class="row" style="margin-top:6px;font-size:13px"><span style="flex:0 0 64px">${o[0]}</span><div style="flex:1;background:var(--soft);border-radius:6px;height:12px"><div style="width:${Math.round(o[1]/max*100)}%;background:var(--navy);height:12px;border-radius:6px"></div></div><span style="flex:0 0 84px;text-align:right">${money(o[1])}</span></div>`).join('')+`</div>`}
+function sell(id){const i=S.items.find(x=>x.id===id);S.sales.push({t:Date.now(),id,price:priceOf(i),cost:i.cost});i.stock=Math.max(0,i.stock-1);save();const y=scrollY;vCaja($('#app'));scrollTo(0,y);navigator.vibrate&&navigator.vibrate(15)}
+function undo(){const s=today().pop();if(!s)return;S.sales.splice(S.sales.lastIndexOf(s),1);const i=S.items.find(x=>x.id===s.id);if(i)i.stock++;save();vCaja($('#app'))}
+function closeDay(){const t=today();const tot=t.reduce((s,x)=>s+x.price,0);alert(`Cierre del día\nVentas: ${t.length}\nTotal: ${money(tot)}\nGanancia estimada: ${money(tot-t.reduce((s,x)=>s+x.cost,0))}`)}
+
+function listText(){const by={};S.items.forEach(i=>(by[i.cat]=by[i.cat]||[]).push(i));
+ return Object.keys(by).sort().map(c=>`*${c}*\n`+by[c].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`${i.name}: ${money(priceOf(i))}`).join('\n')).join('\n\n')+`\n\nPrecios al ${new Date().toLocaleDateString('es-AR')}`}
+function vLista(a){a.innerHTML=`<h2>Lista de precios</h2><div class="row"><button class="b" onclick="copyList()">Copiar para WhatsApp</button><button class="b g" onclick="print()">Imprimir</button></div><pre class="card" style="white-space:pre-wrap;font:14px/1.5 system-ui">${esc(listText())}</pre>`}
+function copyList(){navigator.clipboard.writeText(listText()).then(()=>alert('Copiada. Pegala en WhatsApp.'),()=>alert('No se pudo copiar'))}
+
+function vMas(a){a.innerHTML=`<h2>Copia de seguridad</h2><div class="card"><p class="muted">Tus datos se guardan en este celular. Bajá una copia de vez en cuando.</p><div class="row"><button class="b" onclick="exp()">Bajar copia</button><button class="b g" onclick="$('#imp').click()">Restaurar</button></div><input id="imp" type="file" accept=".json" class="hide" onchange="imp(this)"></div>
+ <div class="card"><b>KioscoPro</b><p class="muted">Esto es una demo de Rigel Studio · San Juan. ¿Lo querés para tu kiosco, con tus productos y tus precios? Escribinos por WhatsApp.</p><a href="https://wa.me/5492645048401">Hablar con Rigel</a></div>
+ <button class="b r" onclick="if(confirm('Se borra todo de este celular')){localStorage.removeItem(KEY);S=load();view()}">Borrar todos los datos</button>`}
+function exp(){const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='kioscopro-copia.json';a.click()}
+function imp(el){const f=el.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.items))throw 0;S={items:d.items,sales:d.sales||[],log:d.log||[],round:d.round||50};save();tab='precios';view()}catch(e){alert('Ese archivo no es una copia válida')}})}
+view();
+</script>
+</body>
+</html>

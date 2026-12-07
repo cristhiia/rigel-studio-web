@@ -453,6 +453,12 @@ export function parseAdminEmails(raw) {
   )
 }
 
+// Vendedora / equipo comercial (VENDEDORA_EMAILS): ve las apps y la publicidad,
+// nunca cobros, ingresos ni suscriptores.
+export function isStaffUser(user, staffEmails) {
+  return Boolean(user && user.email && user.email_confirmed_at && staffEmails.has(normalizeEmail(user.email)))
+}
+
 export function isAdminUser(user, adminEmails) {
   return Boolean(user && user.email && user.email_confirmed_at && adminEmails.has(normalizeEmail(user.email)))
 }
@@ -747,9 +753,13 @@ export async function handleAdminSummary(req, res) {
   try {
     const store = await deps.createStore(env)
     const user = await store.verifyUser(token)
-    if (!isAdminUser(user, admins)) return notFound()
+    if (!isAdminUser(user, admins)) {
+      // La vendedora entra al panel, pero sin ningún dato de cobros.
+      if (isStaffUser(user, parseAdminEmails(env.VENDEDORA_EMAILS))) return send(res, 200, { role: 'vendedora' })
+      return notFound()
+    }
     const now = deps.now()
-    return send(res, 200, composeSummary(await store.adminSummary(monthStartArgentina(now)), now))
+    return send(res, 200, { role: 'admin', ...composeSummary(await store.adminSummary(monthStartArgentina(now)), now) })
   } catch (error) {
     deps.log.error('[admin] error armando el resumen:', logSafe(error.message, 200))
     return send(res, 502, { error: 'No pudimos cargar el resumen' })

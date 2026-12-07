@@ -4,9 +4,9 @@
 // email verificado dentro de ADMIN_EMAILS; cualquier otro caso es 404).
 // Nada se publica ni se conecta a redes: las métricas de las piezas las
 // carga una persona a mano.
-import { BillingError, allow, deps, normalizeEmail } from './billing.js'
+import { BillingError, allow, deps, isAdminUser, isStaffUser, normalizeEmail, parseAdminEmails } from './billing.js'
 import { bad, guard, isPlainObject, limiters } from './billingAdmin.js'
-import { hashKey, logSafe, send } from './http.js'
+import { bearerToken, clientIp, hashKey, logSafe, send } from './http.js'
 
 export const PRODUCT_STATUS = new Set(['idea', 'desarrollo', 'beta', 'vendiendo', 'pausado', 'archivado'])
 export const LOG_KINDS = new Set(['avance', 'decision', 'nota'])
@@ -282,13 +282,51 @@ const ACTIONS = {
   },
 }
 
+// Admin o vendedora (VENDEDORA_EMAILS). Devuelve { store, user, env, now, role } o null
+// (la respuesta ya se envió; cualquier otro caso es 404 sin detalle).
+async function guardStaff(req, res, { method, limiter }) {
+  if (req.method !== method) { send(res, 404, { error: 'No encontrado' }); return null }
+  if (!limiter(clientIp(req))) { send(res, 429, { error: 'Demasiadas consultas, esperá un minuto' }); return null }
+  const env = process.env
+  const token = bearerToken(req)
+  const admins = parseAdminEmails(env.ADMIN_EMAILS)
+  if (!token || admins.size === 0 || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    send(res, 404, { error: 'No encontrado' })
+    return null
+  }
+  const store = await deps.createStore(env)
+  const user = await store.verifyUser(token)
+  const role = isAdminUser(user, admins) ? 'admin' : isStaffUser(user, parseAdminEmails(env.VENDEDORA_EMAILS)) ? 'vendedora' : null
+  if (!role) { send(res, 404, { error: 'No encontrado' }); return null }
+  return { store, user, env, now: deps.now(), role }
+}
+
+// Lo que la vendedora NO ve de cada producto: cobro, usuarios e ingresos.
+export function publicProduct(p) {
+  const { pricing, billing_slug, manual_users, manual_mrr_ars, ...rest } = p
+  return rest
+}
+export function publicCreative(c) {
+  const { spend_ars, ...rest } = c
+  return rest
+}
+
 export async function handleAdminCrm(req, res) {
   if (req.method === 'GET') {
     try {
-      const g = await guard(req, res, { method: 'GET', limiter: limiters.read })
+      const g = await guardStaff(req, res, { method: 'GET', limiter: limiters.read })
       if (!g) return
       const data = await g.store.crmList()
+      if (g.role === 'vendedora') {
+        return send(res, 200, {
+          role: 'vendedora',
+          products: data.products.map(publicProduct),
+          log: [],
+          creatives: data.creatives.map(publicCreative),
+        })
+      }
       return send(res, 200, {
+        role: 'admin',
         products: data.products,
         log: data.log,
         creatives: data.creatives,
@@ -300,7 +338,7 @@ export async function handleAdminCrm(req, res) {
   }
 
   try {
-    const g = await guard(req, res, { method: 'POST', limiter: limiters.write })
+    const g = await guardStaff(req, res, { method: 'POST', limiter: limiters.write })
     if (!g) return
     if (!(await allow(g.store, `admin-write:${hashKey(normalizeEmail(g.user.email))}`, 120, 60, deps.log))) {
       return send(res, 429, { error: 'Demasiadas acciones, esperá un minuto' })
@@ -308,6 +346,16 @@ export async function handleAdminCrm(req, res) {
     const body = req.body
     if (!isPlainObject(body) || typeof body.action !== 'string' || !Object.hasOwn(ACTIONS, body.action)) {
       return bad(res, 'Acción inválida')
+    }
+    if (g.role === 'vendedora') {
+      // Solo puede proponer ideas nuevas (piezas en estado "idea"): no edita ni borra nada.
+      if (body.action !== 'creative_save' || (body.id !== undefined && body.id !== null)) return send(res, 404, { error: 'No encontrado' })
+      body.status = 'idea'
+      body.published_on = null
+      body.verdict = null
+      body.tick = null
+      for (const m of METRICS) body[m] = null
+      body.spend_ars = null
     }
     return send(res, 200, await ACTIONS[body.action](g, body))
   } catch (error) {

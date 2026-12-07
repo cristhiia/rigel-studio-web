@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F4D4A">
+<title>GestiónPro · Demo</title>
+<style>
+:root{--bg:#F6F5F1;--ink:#1D2B2A;--brand:#1F4D4A;--brand2:#2F7A73;--soft:#DCEBE8;--line:#E1E4DF;--ok:#1E7A4F;--bad:#B3261E;--warn:#9A6A00;--card:#fff;--muted:#66736F}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.demo{background:#FFF4D6;color:#5a4300;font:600 13px system-ui;padding:8px 14px;text-align:center}
+.demo a{color:var(--brand)}
+.shell{display:flex;min-height:calc(100vh - 34px)}
+aside{width:220px;background:var(--brand);color:#fff;padding:22px 14px;flex:0 0 auto}
+aside h1{margin:0 8px 2px;font:600 20px Georgia,serif}
+aside small{display:block;margin:0 8px 22px;opacity:.7}
+aside button{display:block;width:100%;text-align:left;border:0;background:none;color:#dfeeec;font:500 15px inherit;padding:11px 12px;border-radius:10px;cursor:pointer}
+aside button.on{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+main{flex:1;min-width:0;padding:22px;max-width:980px}
+h2{font:600 22px Georgia,serif;margin:0 0 14px}
+h3{font:600 16px system-ui;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:140px}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:inherit}
+button.b{padding:11px 15px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:600 15px inherit;cursor:pointer}
+button.g{background:var(--soft);color:var(--brand)}button.r{background:#fbe9e7;color:var(--bad)}
+button.s{padding:7px 11px;font-size:13px}
+a.b{display:inline-block;text-decoration:none;padding:7px 11px;border-radius:10px;background:var(--soft);color:var(--brand);font:600 13px system-ui}
+.muted{color:var(--muted);font-size:13px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font:600 12px system-ui;background:var(--soft);color:var(--brand)}
+.pill.ok{background:#e0f3e8;color:var(--ok)}.pill.bad{background:#fbe9e7;color:var(--bad)}.pill.warn{background:#fff1cf;color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font:700 24px Georgia,serif;margin-top:2px}
+.day{margin:16px 0 6px;font:600 14px system-ui;color:var(--brand)}
+.turno{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hora{font:700 18px Georgia,serif;min-width:54px}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.hide{display:none}
+nav.bottom{display:none}
+@media(max-width:760px){
+ aside{display:none}
+ main{padding:14px 12px 90px}
+ nav.bottom{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+ nav.bottom button{flex:1;border:0;background:none;padding:12px 2px;font:600 12px inherit;color:var(--muted)}
+ nav.bottom button.on{color:var(--brand);box-shadow:inset 0 3px var(--brand)}
+}
+</style>
+</head>
+<body>
+<div class="demo">Demo con pacientes inventados · probá todo sin miedo, los datos quedan solo en este dispositivo · <a href="#" onclick="resetDemo();return false">Reiniciar demo</a></div>
+<div class="shell">
+<aside><h1>GestiónPro</h1><small>Consultorio de la Lic. Marina Duarte</small><div id="side"></div></aside>
+<main id="app"></main>
+</div>
+<nav class="bottom" id="nav"></nav>
+<script>
+const KEY='gestionpro.demo.v1';
+const $=s=>document.querySelector(s);
+const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const fmtDay=s=>new Date(s+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+const MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+function seed(){
+ const P=[['Lucía Fernández','2645551201',25000,'Ansiedad. Lunes y jueves.'],['Mateo Ríos','2645551202',22000,'Terapia de pareja, con Sol. Martes.'],['Sol Aguirre','2645551203',22000,'Terapia de pareja, con Mateo.'],['Camila Torres','2645551204',25000,'Adolescente, paga la mamá.'],['Julián Pérez','2645551205',25000,'Duelo. Quincenal.'],['Valentina Gómez','2645551206',28000,'Orientación vocacional (6 encuentros).'],['Rodrigo Molina','2645551207',25000,'Estrés laboral.'],['Agustina Luna','2645551208',25000,'Primera consulta en curso.']];
+ const patients=P.map(p=>({id:uid(),name:p[0],phone:p[1],fee:p[2],notes:p[3]}));
+ const sessions=[];const today=new Date();today.setHours(0,0,0,0);
+ const times=['09:00','10:00','11:00','15:00','16:00','17:00','18:00'];
+ for(let off=-24;off<=10;off++){const d=addDays(today,off);const wd=d.getDay();if(wd===0||wd===6)continue;
+  const n=2+((off+40)%3);
+  for(let k=0;k<n;k++){const p=patients[(off+40+k*3)%patients.length];const past=off<0;const isToday=off===0;
+   const r=(off*7+k*5+100)%10;
+   const status=past?(r===0?'falto':r===1?'cancelado':'asistio'):'programado';
+   const paid=past&&status==='asistio'&&r>2&&off<-3||(past&&status==='asistio'&&r>5);
+   sessions.push({id:uid(),pid:p.id,date:iso(d),time:times[(k*2+(off+40))%times.length],status,paid:!!paid,method:paid?(r%2?'Transferencia':'Efectivo'):'',amount:p.fee});
+  }}
+ return {patients,sessions};
+}
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.patients)return s}catch(e){}return seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function resetDemo(){if(confirm('Se vuelven a cargar los datos de ejemplo')){try{localStorage.removeItem(KEY)}catch(e){}S=load();tab='agenda';view()}}
+const pat=id=>S.patients.find(p=>p.id===id)||{name:'(borrado)',fee:0,phone:''};
+let tab='agenda',openPid=null,month=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');
+const TABS=[['agenda','Agenda'],['pacientes','Pacientes'],['cobros','Cobros'],['informe','Informe'],['mas','Más']];
+
+function view(){
+ const nav=TABS.map(([k,t])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${t}</button>`).join('');
+ $('#side').innerHTML=nav;$('#nav').innerHTML=nav;
+ ({agenda:vAgenda,pacientes:vPacientes,cobros:vCobros,informe:vInforme,mas:vMas})[tab]($('#app'));
+}
+function go(k){tab=k;openPid=null;view();scrollTo(0,0)}
+const stPill=s=>({asistio:'<span class="pill ok">Asistió</span>',falto:'<span class="pill bad">Faltó</span>',cancelado:'<span class="pill warn">Canceló</span>',programado:'<span class="pill">Programado</span>'})[s];
+
+/* ── Agenda ── */
+function calLink(s){const p=pat(s.pid);const st=s.date.replace(/-/g,'')+'T'+s.time.replace(':','')+'00';const en=new Date(s.date+'T'+s.time+':00');en.setMinutes(en.getMinutes()+50);const e=iso(en).replace(/-/g,'')+'T'+String(en.getHours()).padStart(2,'0')+String(en.getMinutes()).padStart(2,'0')+'00';
+ return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Sesión · '+p.name)+'&dates='+st+'/'+e}
+function waLink(s){const p=pat(s.pid);const t=`Hola ${p.name.split(' ')[0]}, te recuerdo tu sesión del ${fmtDay(s.date)} a las ${s.time}. ¿Me confirmás? ¡Gracias!`;return 'https://wa.me/54'+p.phone+'?text='+encodeURIComponent(t)}
+function vAgenda(a){
+ const t0=iso(new Date());const up=S.sessions.filter(s=>s.date>=t0).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
+ const today=up.filter(s=>s.date===t0);
+ const week=S.sessions.filter(s=>s.date>=t0&&s.date<=iso(addDays(new Date(),7))&&s.status==='programado').length;
+ let html=`<div class="between"><h2>Agenda</h2><button class="b" onclick="newTurno()">+ Nuevo turno</button></div>
+ <div class="kpis"><div class="kpi"><span class="muted">Hoy</span><b>${today.length} turnos</b></div><div class="kpi"><span class="muted">Próximos 7 días</span><b>${week} turnos</b></div><div class="kpi"><span class="muted">Pacientes</span><b>${S.patients.length}</b></div></div><div id="form"></div>`;
+ if(!up.length)html+='<div class="card muted">No hay turnos próximos. Cargá el primero con “Nuevo turno”.</div>';
+ let last='';
+ up.slice(0,40).forEach(s=>{if(s.date!==last){last=s.date;html+=`<div class="day">${s.date===t0?'Hoy · ':''}${fmtDay(s.date)}</div>`}
+  html+=`<div class="card turno"><div class="row"><span class="hora">${s.time}</span><div><b>${esc(pat(s.pid).name)}</b><div class="muted">${stPill(s.status)}${s.paid?' <span class="pill ok">Pagado</span>':''}</div></div></div>
+  <div class="row"><a class="b" target="_blank" rel="noopener" href="${waLink(s)}">Recordar</a><a class="b" target="_blank" rel="noopener" href="${calLink(s)}">Calendar</a>
+  <button class="b g s" onclick="setStatus('${s.id}','asistio')">Asistió</button><button class="b r s" onclick="setStatus('${s.id}','falto')">Faltó</button><button class="b g s" onclick="delTurno('${s.id}')">Quitar</button></div></div>`});
+ a.innerHTML=html;
+}
+function newTurno(){const f=$('#form');if(!f){tab='agenda';view();return newTurno()}
+ f.innerHTML=`<div class="card"><h3>Nuevo turno</h3><div class="row"><div class="grow"><select id="tp">${S.patients.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div><div class="grow"><input id="td" type="date" value="${iso(new Date())}"></div><div class="grow"><input id="th" type="time" value="10:00"></div></div><div class="row" style="margin-top:8px"><button class="b" onclick="saveTurno()">Guardar turno</button><button class="b g" onclick="$('#form').innerHTML=''">Cancelar</button></div></div>`}
+function saveTurno(){const pid=$('#tp').value,d=$('#td').value,h=$('#th').value;if(!pid||!d||!h){alert('Elegí paciente, día y hora');return}
+ if(S.sessions.some(s=>s.date===d&&s.time===h&&s.status==='programado')&&!confirm('Ya hay un turno a esa hora. ¿Lo cargo igual?'))return;
+ S.sessions.push({id:uid(),pid,date:d,time:h,status:'programado',paid:false,method:'',amount:pat(pid).fee});save();view()}
+function setStatus(id,st){const s=S.sessions.find(x=>x.id===id);s.status=st;save();view()}
+function delTurno(id){if(confirm('¿Quitar este turno?')){S.sessions=S.sessions.filter(s=>s.id!==id);save();view()}}
+
+/* ── Pacientes ── */
+function vPacientes(a){
+ if(openPid)return vFicha(a);
+ const q=(window._q||'').toLowerCase();
+ const l=S.patients.filter(p=>p.name.toLowerCase().includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
+ a.innerHTML=`<div class="between"><h2>Pacientes</h2><button class="b" onclick="newPat()">+ Nuevo paciente</button></div><div class="row" style="margin-bottom:10px"><input id="q" placeholder="Buscar paciente" value="${esc(window._q||'')}" oninput="window._q=this.value;vPacientes($('#app'));const e=$('#q');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div><div id="form"></div>`+
+ l.map(p=>{const debt=S.sessions.filter(s=>s.pid===p.id&&s.status==='asistio'&&!s.paid).reduce((x,s)=>x+s.amount,0);
+  return `<div class="card between" onclick="openPid='${p.id}';view();scrollTo(0,0)" style="cursor:pointer"><div><b>${esc(p.name)}</b><div class="muted">${money(p.fee)} por sesión · ${esc(p.notes)}</div></div>${debt?`<span class="pill warn">Debe ${money(debt)}</span>`:'<span class="pill ok">Al día</span>'}</div>`}).join('')||'<div class="card muted">No hay pacientes con ese nombre.</div>';
+}
+function patForm(p){p=p||{name:'',phone:'',fee:25000,notes:''};return `<div class="card"><h3>${p.id?'Editar paciente':'Nuevo paciente'}</h3><div class="row"><div class="grow"><input id="pn" placeholder="Nombre y apellido" value="${esc(p.name)}"></div><div class="grow"><input id="pph" inputmode="tel" placeholder="Celular (sin 0 ni 15)" value="${esc(p.phone)}"></div><div class="grow"><input id="pf" type="number" inputmode="numeric" placeholder="Valor de la sesión $" value="${p.fee}"></div></div><div style="margin-top:8px"><input id="pno" placeholder="Notas (modalidad, días, quién paga)" value="${esc(p.notes)}"></div><div class="row" style="margin-top:8px"><button class="b" onclick="savePat('${p.id||''}')">Guardar</button><button class="b g" onclick="$('#form').innerHTML=''">Cancelar</button></div></div>`}
+function newPat(){$('#form').innerHTML=patForm();$('#pn').focus()}
+function savePat(id){const n=$('#pn').value.trim(),f=+$('#pf').value;if(!n||!(f>0)){alert('Falta el nombre o el valor de la sesión');return}
+ const v={name:n,phone:$('#pph').value.replace(/\D/g,''),fee:f,notes:$('#pno').value.trim()};
+ if(id)Object.assign(S.patients.find(p=>p.id===id),v);else S.patients.push({id:uid(),...v});save();view()}
+function vFicha(a){const p=S.patients.find(x=>x.id===openPid);if(!p){openPid=null;return view()}
+ const ss=S.sessions.filter(s=>s.pid===p.id&&s.status!=='programado').sort((x,y)=>y.date.localeCompare(x.date));
+ const debt=ss.filter(s=>s.status==='asistio'&&!s.paid).reduce((x,s)=>x+s.amount,0);
+ a.innerHTML=`<button class="b g s" onclick="openPid=null;view()">← Pacientes</button><div class="between" style="margin:12px 0"><h2 style="margin:0">${esc(p.name)}</h2><div class="row"><button class="b g s" onclick="$('#form').innerHTML=patForm(S.patients.find(x=>x.id==='${p.id}'))">Editar</button><button class="b r s" onclick="delPat('${p.id}')">Borrar</button></div></div><div id="form"></div>
+ <div class="card"><div class="muted">${esc(p.notes)||'Sin notas'}</div><div style="margin-top:8px">Sesión: <b>${money(p.fee)}</b> · Celular: ${esc(p.phone)||'—'} · ${debt?`<span class="pill warn">Debe ${money(debt)}</span>`:'<span class="pill ok">Al día</span>'}</div></div>
+ <h3>Historial de sesiones</h3>`+(ss.length?`<div class="card"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Pago</th><th class="n"></th></tr></thead><tbody>${ss.map(s=>`<tr><td>${new Date(s.date+'T12:00:00').toLocaleDateString('es-AR')}</td><td>${stPill(s.status)}</td><td>${s.status!=='asistio'?'—':s.paid?`<span class="pill ok">${esc(s.method||'Pagado')}</span>`:'<span class="pill warn">Pendiente</span>'}</td><td class="n">${s.status==='asistio'&&!s.paid?`<button class="b s" onclick="cobrar('${s.id}','Efectivo')">Cobrar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card muted">Todavía no tiene sesiones.</div>');
+}
+function delPat(id){if(confirm('¿Borrar este paciente y todas sus sesiones?')){S.patients=S.patients.filter(p=>p.id!==id);S.sessions=S.sessions.filter(s=>s.pid!==id);save();openPid=null;view()}}
+
+/* ── Cobros ── */
+function cobrar(id,method){const s=S.sessions.find(x=>x.id===id);s.paid=true;s.method=method;save();view()}
+function vCobros(a){
+ const pend=S.sessions.filter(s=>s.status==='asistio'&&!s.paid).sort((x,y)=>x.date.localeCompare(y.date));
+ const tot=pend.reduce((x,s)=>x+s.amount,0);
+ const by={};pend.forEach(s=>{(by[s.pid]=by[s.pid]||[]).push(s)});
+ a.innerHTML=`<h2>Cobros pendientes</h2><div class="kpis"><div class="kpi"><span class="muted">Para cobrar</span><b>${money(tot)}</b></div><div class="kpi"><span class="muted">Sesiones sin pagar</span><b>${pend.length}</b></div><div class="kpi"><span class="muted">Pacientes con deuda</span><b>${Object.keys(by).length}</b></div></div>`+
+ (Object.keys(by).length?Object.keys(by).map(pid=>{const p=pat(pid),l=by[pid],sum=l.reduce((x,s)=>x+s.amount,0);
+  const msg=`Hola ${p.name.split(' ')[0]}, te paso el detalle: tenés ${l.length} sesión(es) pendiente(s) de pago por ${money(sum)}. ¡Gracias!`;
+  return `<div class="card"><div class="between"><div><b>${esc(p.name)}</b><div class="muted">${l.length} sesión(es) · ${money(sum)}</div></div><a class="b" target="_blank" rel="noopener" href="https://wa.me/54${esc(p.phone)}?text=${encodeURIComponent(msg)}">Avisar por WhatsApp</a></div>
+  <div style="margin-top:8px">${l.map(s=>`<div class="between" style="padding:6px 0;border-top:1px solid var(--line)"><span class="muted">${new Date(s.date+'T12:00:00').toLocaleDateString('es-AR')}</span><span class="row"><button class="b g s" onclick="cobrar('${s.id}','Efectivo')">Efectivo</button><button class="b s" onclick="cobrar('${s.id}','Transferencia')">Transferencia</button></span></div>`).join('')}</div></div>`}).join(''):'<div class="card muted">No hay nada pendiente. Todo cobrado.</div>');
+}
+
+/* ── Informe mensual ── */
+function monthOpts(){const set=new Set(S.sessions.map(s=>s.date.slice(0,7)));set.add(month);return[...set].sort().reverse()}
+function vInforme(a){
+ const l=S.sessions.filter(s=>s.date.startsWith(month)&&s.status!=='programado');
+ const att=l.filter(s=>s.status==='asistio'),paid=att.filter(s=>s.paid);
+ const cobrado=paid.reduce((x,s)=>x+s.amount,0),pendiente=att.filter(s=>!s.paid).reduce((x,s)=>x+s.amount,0);
+ const efe=paid.filter(s=>s.method==='Efectivo').reduce((x,s)=>x+s.amount,0),tra=cobrado-efe;
+ const by={};att.forEach(s=>{const r=by[s.pid]=by[s.pid]||{n:0,c:0,p:0};r.n++;if(s.paid)r.c+=s.amount;else r.p+=s.amount});
+ const [y,m]=month.split('-');const title=MONTHS[+m-1]+' '+y;
+ const rows=Object.keys(by).sort((a,b)=>pat(a).name.localeCompare(pat(b).name));
+ const txt=`Informe de ${title}\nSesiones dadas: ${att.length}\nFaltas: ${l.filter(s=>s.status==='falto').length} · Cancelaciones: ${l.filter(s=>s.status==='cancelado').length}\nCobrado: ${money(cobrado)} (efectivo ${money(efe)}, transferencia ${money(tra)})\nPendiente de cobro: ${money(pendiente)}`;
+ window._rep=txt;
+ a.innerHTML=`<div class="between"><h2>Informe mensual</h2><select id="mm" style="width:auto" onchange="month=this.value;view()">${monthOpts().map(k=>{const [yy,mm]=k.split('-');return `<option value="${k}" ${k===month?'selected':''}>${MONTHS[+mm-1]} ${yy}</option>`}).join('')}</select></div>
+ <div class="kpis"><div class="kpi"><span class="muted">Cobrado</span><b>${money(cobrado)}</b></div><div class="kpi"><span class="muted">Pendiente</span><b>${money(pendiente)}</b></div><div class="kpi"><span class="muted">Sesiones dadas</span><b>${att.length}</b></div><div class="kpi"><span class="muted">Faltas</span><b>${l.filter(s=>s.status==='falto').length}</b></div></div>
+ <div class="card"><table><thead><tr><th>Paciente</th><th class="n">Sesiones</th><th class="n">Cobrado</th><th class="n">Pendiente</th></tr></thead><tbody>${rows.map(id=>`<tr><td>${esc(pat(id).name)}</td><td class="n">${by[id].n}</td><td class="n">${money(by[id].c)}</td><td class="n">${by[id].p?money(by[id].p):'—'}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Sin sesiones en este mes.</td></tr>'}</tbody></table></div>
+ <div class="row"><button class="b" onclick="navigator.clipboard.writeText(window._rep).then(()=>alert('Informe copiado'),()=>alert('No se pudo copiar'))">Copiar informe</button><button class="b g" onclick="print()">Imprimir / guardar PDF</button></div>`;
+}
+
+/* ── Más ── */
+function vMas(a){a.innerHTML=`<h2>Más</h2><div class="card"><h3>Copia de seguridad</h3><p class="muted">En la demo, los datos están en este dispositivo.</p><div class="row"><button class="b" onclick="exp()">Bajar copia</button><button class="b g" onclick="$('#imp').click()">Restaurar</button></div><input id="imp" type="file" accept=".json" class="hide" onchange="imp(this)"></div>
+ <div class="card"><h3>GestiónPro</h3><p class="muted">Demo de Rigel Studio · San Juan. Pensado para psicólogos, nutricionistas, kinesiólogos y otros profesionales independientes: turnos, pacientes, cobros e informe mensual en un solo lugar. ¿Lo querés con tu logo y tus datos? Escribinos por WhatsApp.</p><a class="b" target="_blank" rel="noopener" href="https://wa.me/5492645048401">Hablar con Rigel</a></div>
+ <button class="b r" onclick="resetDemo()">Reiniciar demo</button>`}
+function exp(){const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='gestionpro-copia.json';a.click()}
+function imp(el){const f=el.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.patients)||!Array.isArray(d.sessions))throw 0;S={patients:d.patients,sessions:d.sessions};save();tab='agenda';view()}catch(e){alert('Ese archivo no es una copia válida')}})}
+view();
+</script>
+</body>
+</html>
