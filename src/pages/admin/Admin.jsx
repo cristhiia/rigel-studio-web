@@ -232,14 +232,27 @@ export default function Admin() {
       <style>{`
         .adm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
         .adm-kpi--wide { grid-column: span 2; }
-        .adm-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
-        .adm-tabs > button { flex: 1 1 0; min-width: 0; padding: 10px 4px !important; font-size: 0.95rem !important; }
+        .adm-layout { max-width: 1400px; margin: 0 auto; padding: 40px 32px 80px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 40px; align-items: start; }
+        .adm-content { min-width: 0; max-width: 1120px; }
+        .adm-side {
+          position: sticky; top: 24px; display: flex; flex-direction: column; gap: 4px; padding: 14px;
+          background: linear-gradient(180deg, ${NAVY}, rgba(26, 26, 46, 0.55)); border: 1px solid ${LINE}; border-radius: 22px;
+          box-shadow: 0 30px 50px -36px rgba(0, 0, 0, 0.9);
+        }
+        .adm-side button {
+          display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 14px;
+          background: none; color: ${CREAM_85}; font: 500 15px ${BODY}; text-align: left; cursor: pointer; transition: background 0.15s, color 0.15s;
+        }
+        .adm-side button:hover:not(.on) { background: rgba(240, 231, 213, 0.06); color: ${CREAM}; }
+        .adm-side button.on { background: rgba(212, 175, 55, 0.12); color: ${GOLD}; font-weight: 600; box-shadow: inset 3px 0 0 ${GOLD}; }
+        .adm-side button svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
         @media (max-width: 860px) {
           .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         .adm-bottom { display: none; }
         @media (max-width: 720px) {
-          .adm-tabs { display: none; }
+          .adm-layout { display: block; padding: 32px 16px 120px; }
+          .adm-side { display: none; }
           .adm-bottom {
             display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; overflow-x: auto; scrollbar-width: none;
             -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
@@ -268,12 +281,15 @@ export default function Admin() {
         }
       `}</style>
 
-      <section style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 16px 120px' }}>
-        <div role="tablist" aria-label="Secciones" className="adm-tabs">
+      <section className="adm-layout">
+        <nav className="adm-side" aria-label="Secciones">
           {tabs.map(([id, label]) => (
-            <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)}>{label}</Btn>
+            <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TAB_ICONS[id] }} />
+              {label}
+            </button>
           ))}
-        </div>
+        </nav>
         <nav className="adm-bottom" aria-label="Secciones" ref={tabsRef}>
           {tabs.map(([id, label]) => (
             <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}>
@@ -282,6 +298,7 @@ export default function Admin() {
             </button>
           ))}
         </nav>
+        <div className="adm-content">
 
         {(tab === 'productos' || tab === 'publicidad') && !crm && (
           crmError
@@ -336,6 +353,7 @@ export default function Admin() {
             <Settings client={client} />
           </>
         )}
+        </div>
       </section>
     </AdminShell>
   );
