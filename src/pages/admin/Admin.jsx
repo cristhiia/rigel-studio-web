@@ -10,12 +10,13 @@ import Settings from './Settings';
 import Crm from './Crm';
 import Ads from './Ads';
 import Apps from './Apps';
+import Practica from './Practica';
 import { Btn, Notice } from './adminUi';
 
 // /admin — panel de gestión (Productos | Publicidad | Cobros | Suscriptores | Ajustes). Sin sesión o sin permiso (el servidor
 // responde 404) vuelve a la home sin explicar por qué.
 
-const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['publicidad', 'Publicidad'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
+const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
 // La vendedora (VENDEDORA_EMAILS) solo ve las apps y la publicidad: nada de cobros ni ingresos.
 const TABS_VENDEDORA = [['apps', 'Apps'], ['publicidad', 'Publicidad']];
 const TYPE_LABEL = { subscription: 'Suscripción', one_time: 'Pago único' };
@@ -231,7 +232,7 @@ export default function Admin() {
       <section style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 16px 96px' }}>
         <div role="tablist" aria-label="Secciones" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 28 }}>
           {tabs.map(([id, label]) => (
-            <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)} style={{ flex: '1 1 0', minWidth: 0, padding: '10px 4px', fontSize: '0.95rem' }}>{label}</Btn>
+            <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)} style={{ flex: '1 1 auto', padding: '10px 12px', fontSize: '0.95rem' }}>{label}</Btn>
           ))}
         </div>
 
@@ -241,6 +242,7 @@ export default function Admin() {
             : <p style={{ color: CREAM_85 }}>Cargando…</p>
         )}
         {tab === 'apps' && <Apps role={data.role} />}
+        {tab === 'practica' && !isSeller && <Practica />}
         {tab === 'productos' && !isSeller && crm && (
           <Crm client={client} crm={crm} billing={data.products} onReload={reloadCrm} onOpenAds={openAds} />
         )}
