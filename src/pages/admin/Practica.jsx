@@ -153,17 +153,21 @@ function Check({ id, checks, toggle, children }) {
   );
 }
 
-export default function Practica() {
+export default function Practica({ role }) {
+  const isSeller = role === 'vendedora';
   const [checks, toggle] = useChecks();
   return (
     <>
       <h1 style={{ ...h1, fontSize: 'clamp(2rem, 5vw, 2.8rem)', marginBottom: 8 }}>Práctica</h1>
       <p style={{ color: CREAM_85, margin: '0 0 8px', fontFamily: BODY }}>
-        Guía para entrenar a Juli antes de que le escriba a gente real. Cinco sesiones cortas, un juego de roles con tres personajes
-        y una lista para evaluar cada práctica. Por ahora solo la ves vos: ella no tiene esta pestaña.
+        {isSeller
+          ? 'Tu guía para aprender a prospectar antes de escribirle a gente real. Son cinco sesiones cortas: las dos primeras las hacés sola y el resto con Cristhian. Tené a mano los PDF de cada app.'
+          : 'Guía para entrenar a Juli antes de que le escriba a gente real. Cinco sesiones cortas, un juego de roles con tres personajes y una lista para evaluar cada práctica.'}
       </p>
       <p style={{ color: CREAM_85, margin: '0 0 24px', fontFamily: BODY }}>
-        Las tildes quedan guardadas en este navegador, solo para vos. Sugerencia: una sesión por día, no más de una hora.
+        {isSeller
+          ? 'Tildá lo que vas completando (queda guardado en este navegador). Si algo no se entiende, dejalo en la pestaña Consultas.'
+          : 'Las tildes quedan guardadas en este navegador. Sugerencia: una sesión por día, no más de una hora.'}
       </p>
 
       {SESSIONS.map(s => (

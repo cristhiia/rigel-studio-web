@@ -62,3 +62,39 @@ describe('vendedora', () => {
     expect((await call(crm, act({ action: 'log_add', product: 'kioscopro', text: 'x' }, VEND))).statusCode).toBe(404)
   })
 })
+
+describe('consultas de la vendedora', () => {
+  const ask = (q, h = VEND) => call(crm, act({ action: 'consulta_ask', question: q }, h))
+  it('la vendedora pregunta, el admin responde y ella cierra', async () => {
+    const r = await ask('¿Qué le digo si pide descuento?')
+    expect(r.statusCode).toBe(200)
+    const id = r.body.id
+    let mine = await call(crm, get({}, VEND))
+    expect(mine.body.consultas).toHaveLength(1)
+    expect(mine.body.consultas[0].status).toBe('abierta')
+    const ans = await call(crm, act({ action: 'consulta_answer', id, answer: 'No des descuentos, pasame el contacto.' }, ADMIN))
+    expect(ans.statusCode).toBe(200)
+    mine = await call(crm, get({}, VEND))
+    expect(mine.body.consultas[0].status).toBe('respondida')
+    expect(mine.body.consultas[0].answer).toContain('descuentos')
+    expect((await call(crm, act({ action: 'consulta_close', id }, VEND))).statusCode).toBe(200)
+    const all = await call(crm, get({}, ADMIN))
+    expect(all.body.consultas[0].status).toBe('cerrada')
+  })
+  it('la vendedora no puede responder consultas', async () => {
+    const { body } = await ask('Una duda')
+    expect((await call(crm, act({ action: 'consulta_answer', id: body.id, answer: 'x' }, VEND))).statusCode).toBe(404)
+  })
+  it('la vendedora no cierra consultas ajenas y el admin las ve todas', async () => {
+    const { body } = await ask('Pregunta de otra', ADMIN)
+    expect((await call(crm, act({ action: 'consulta_close', id: body.id }, VEND))).statusCode).toBe(404)
+    const mine = await call(crm, get({}, VEND))
+    expect(mine.body.consultas).toHaveLength(0)
+  })
+  it('rechaza consultas vacías', async () => {
+    expect((await ask('   ')).statusCode).toBe(400)
+  })
+  it('la vendedora sigue sin poder editar productos', async () => {
+    expect((await call(crm, act(PRODUCT, VEND))).statusCode).toBe(404)
+  })
+})

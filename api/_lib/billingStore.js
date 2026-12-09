@@ -122,6 +122,23 @@ export async function createSupabaseStore({ url, serviceRoleKey }) {
       ])
       return { products, log, creatives }
     },
+    // ── Consultas de la vendedora ──
+    // author = email para traer solo las de esa persona; null trae todas (admin).
+    crmConsultasList: author => {
+      let q = client.from('crm_consultas').select('*').order('created_at', { ascending: false }).limit(300)
+      if (author) q = q.eq('author_email', author)
+      return many(q, 'crmConsultasList')
+    },
+    crmGetConsulta: id => one(client.from('crm_consultas').select('*').eq('id', id), 'crmGetConsulta'),
+    async crmInsertConsulta(row) {
+      const { data, error } = await client.from('crm_consultas').insert(row).select('id').single()
+      if (error) fail('crmInsertConsulta', error)
+      return data.id
+    },
+    async crmUpdateConsulta(id, patch) {
+      const { error } = await client.from('crm_consultas').update(patch).eq('id', id)
+      if (error) fail('crmUpdateConsulta', error)
+    },
     crmGetProduct: slug => one(client.from('crm_products').select('slug').eq('slug', slug), 'crmGetProduct'),
     async crmUpsertProduct(row) {
       const { error } = await client.from('crm_products').upsert(row, { onConflict: 'slug' })

@@ -280,6 +280,37 @@ const ACTIONS = {
     await ctx.store.crmDeleteCreative(idOf(body.id))
     return { ok: true }
   },
+
+  // ── Consultas de la vendedora ──
+  // La vendedora pregunta; solo el admin responde; la vendedora (o el admin) la cierra.
+  async consulta_ask(ctx, body) {
+    const question = cleanText(body.question, 2000, 'La consulta', { multiline: true, required: true })
+    const slug = typeof body.product === 'string' && body.product ? body.product : null
+    if (slug !== null && !SLUG_RE.test(slug)) fail('Producto inválido')
+    const email = normalizeEmail(ctx.user.email)
+    const id = await ctx.store.crmInsertConsulta({
+      author_email: email,
+      author_name: cleanText(body.author_name, 80, 'Nombre'),
+      product_slug: slug,
+      question,
+    })
+    return { ok: true, id }
+  },
+  async consulta_answer(ctx, body) {
+    if (ctx.role !== 'admin') throw new BillingError(404, 'No encontrado')
+    const c = await ctx.store.crmGetConsulta(idOf(body.id))
+    if (!c) fail('Consulta inexistente')
+    const answer = cleanText(body.answer, 4000, 'La respuesta', { multiline: true, required: true })
+    await ctx.store.crmUpdateConsulta(c.id, { answer, status: 'respondida', answered_at: ctx.now.toISOString(), closed_at: null })
+    return { ok: true }
+  },
+  async consulta_close(ctx, body) {
+    const c = await ctx.store.crmGetConsulta(idOf(body.id))
+    if (!c) fail('Consulta inexistente')
+    if (ctx.role !== 'admin' && c.author_email !== normalizeEmail(ctx.user.email)) throw new BillingError(404, 'No encontrado')
+    await ctx.store.crmUpdateConsulta(c.id, { status: 'cerrada', closed_at: ctx.now.toISOString() })
+    return { ok: true }
+  },
 }
 
 // Admin o vendedora (VENDEDORA_EMAILS). Devuelve { store, user, env, now, role } o null
@@ -323,6 +354,7 @@ export async function handleAdminCrm(req, res) {
           products: data.products.map(publicProduct),
           log: [],
           creatives: data.creatives.map(publicCreative),
+          consultas: await g.store.crmConsultasList(normalizeEmail(g.user.email)),
         })
       }
       return send(res, 200, {
@@ -330,6 +362,7 @@ export async function handleAdminCrm(req, res) {
         products: data.products,
         log: data.log,
         creatives: data.creatives,
+        consultas: await g.store.crmConsultasList(null),
       })
     } catch (error) {
       deps.log.error('[crm] error leyendo:', logSafe(error.message, 200))
@@ -348,14 +381,18 @@ export async function handleAdminCrm(req, res) {
       return bad(res, 'Acción inválida')
     }
     if (g.role === 'vendedora') {
-      // Solo puede proponer ideas nuevas (piezas en estado "idea"): no edita ni borra nada.
-      if (body.action !== 'creative_save' || (body.id !== undefined && body.id !== null)) return send(res, 404, { error: 'No encontrado' })
-      body.status = 'idea'
-      body.published_on = null
-      body.verdict = null
-      body.tick = null
-      for (const m of METRICS) body[m] = null
-      body.spend_ars = null
+      // Puede proponer ideas nuevas (piezas en estado "idea"), hacer consultas y cerrar las suyas: no edita ni borra nada más.
+      if (body.action === 'creative_save') {
+        if (body.id !== undefined && body.id !== null) return send(res, 404, { error: 'No encontrado' })
+        body.status = 'idea'
+        body.published_on = null
+        body.verdict = null
+        body.tick = null
+        for (const m of METRICS) body[m] = null
+        body.spend_ars = null
+      } else if (body.action !== 'consulta_ask' && body.action !== 'consulta_close') {
+        return send(res, 404, { error: 'No encontrado' })
+      }
     }
     return send(res, 200, await ACTIONS[body.action](g, body))
   } catch (error) {

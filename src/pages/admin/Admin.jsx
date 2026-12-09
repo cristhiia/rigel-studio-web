@@ -11,14 +11,15 @@ import Crm from './Crm';
 import Ads from './Ads';
 import Apps from './Apps';
 import Practica from './Practica';
+import Consultas from './Consultas';
 import { Btn, Notice } from './adminUi';
 
 // /admin — panel de gestión (Productos | Publicidad | Cobros | Suscriptores | Ajustes). Sin sesión o sin permiso (el servidor
 // responde 404) vuelve a la home sin explicar por qué.
 
-const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
+const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
 // La vendedora (VENDEDORA_EMAILS) solo ve las apps y la publicidad: nada de cobros ni ingresos.
-const TABS_VENDEDORA = [['apps', 'Apps'], ['publicidad', 'Publicidad']];
+const TABS_VENDEDORA = [['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas']];
 const TAB_ICONS = {
   productos: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
   apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -26,6 +27,7 @@ const TAB_ICONS = {
   publicidad: '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>',
   resumen: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   suscriptores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.3 3.3 0 010 6.2M18 14.8c2 .6 3.3 2.2 3.5 5"/>',
+  consultas: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>',
   ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
 const TYPE_LABEL = { subscription: 'Suscripción', one_time: 'Pago único' };
@@ -199,6 +201,12 @@ export default function Admin() {
     setTab('publicidad');
   }
 
+  // Avisos en el menú: al admin le marcan las consultas por responder; a la vendedora, las ya respondidas.
+  const consultasList = (crm && crm.consultas) || [];
+  const badgeFor = id => (id === 'consultas'
+    ? consultasList.filter(c => c.status === (data && data.role === 'vendedora' ? 'respondida' : 'abierta')).length
+    : 0);
+
   async function logout() {
     if (client) await client.auth.signOut().catch(() => {});
     navigate('/', { replace: true });
@@ -221,6 +229,7 @@ export default function Admin() {
           <span className="adm-user" style={{ color: CREAM_85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{email}</span>
           <button
             type="button"
+            className="adm-logout-top"
             onClick={logout}
             style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: '1rem', color: CREAM, background: 'transparent', border: `1px solid ${LINE}`, borderRadius: 100, padding: '10px 18px', cursor: 'pointer', whiteSpace: 'nowrap' }}
           >
@@ -245,11 +254,16 @@ export default function Admin() {
         }
         .adm-side button:hover:not(.on) { background: rgba(240, 231, 213, 0.06); color: ${CREAM}; }
         .adm-side button.on { background: rgba(212, 175, 55, 0.12); color: ${GOLD}; font-weight: 600; box-shadow: inset 3px 0 0 ${GOLD}; }
+        .adm-side button.adm-side-out { margin-top: 10px; border-top: 1px solid ${LINE}; border-radius: 0 0 14px 14px; height: 52px; }
+        .adm-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 100px; background: ${GOLD}; color: #0A0E1A; font: 700 12px/20px ${BODY}; text-align: center; }
+        .adm-bottom button { position: relative; }
+        .adm-bottom .adm-badge { position: absolute; top: 2px; right: 14px; margin: 0; }
         .adm-side button svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
         @media (max-width: 860px) {
           .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         .adm-bottom { display: none; }
+        @media (min-width: 721px) { .adm-logout-top { display: none !important; } }
         @media (max-width: 720px) {
           .adm-layout { display: block; padding: 32px 16px 120px; }
           .adm-side { display: none; }
@@ -287,14 +301,20 @@ export default function Admin() {
             <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
               <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TAB_ICONS[id] }} />
               {label}
+              {badgeFor(id) > 0 && <b className="adm-badge" aria-label={`${badgeFor(id)} pendientes`}>{badgeFor(id)}</b>}
             </button>
           ))}
+          <button type="button" className="adm-side-out" onClick={logout}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>
+            Salir
+          </button>
         </nav>
         <nav className="adm-bottom" aria-label="Secciones" ref={tabsRef}>
           {tabs.map(([id, label]) => (
             <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}>
               <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TAB_ICONS[id] }} />
               {label}
+              {badgeFor(id) > 0 && <b className="adm-badge" aria-label={`${badgeFor(id)} pendientes`}>{badgeFor(id)}</b>}
             </button>
           ))}
         </nav>
@@ -306,7 +326,8 @@ export default function Admin() {
             : <p style={{ color: CREAM_85 }}>Cargando…</p>
         )}
         {tab === 'apps' && <Apps role={data.role} />}
-        {tab === 'practica' && !isSeller && <Practica />}
+        {tab === 'practica' && <Practica role={data.role} />}
+        {tab === 'consultas' && <Consultas client={client} crm={crm} role={data.role} onReload={reloadCrm} />}
         {tab === 'productos' && !isSeller && crm && (
           <Crm client={client} crm={crm} billing={data.products} onReload={reloadCrm} onOpenAds={openAds} />
         )}

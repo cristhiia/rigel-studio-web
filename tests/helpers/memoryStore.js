@@ -40,6 +40,7 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
     crmProducts: new Map(),
     crmLog: [],
     crmCreatives: [],
+    crmConsultas: [],
   }
   const key = (email, slug) => `${email}|${slug}`
   const clone = v => (v ? { ...v } : null)
@@ -175,6 +176,16 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
         creatives: [...db.crmCreatives].reverse().map(clone),
       }
     },
+    async crmConsultasList(author) {
+      return db.crmConsultas.filter(c => !author || c.author_email === author).reverse().map(clone)
+    },
+    async crmGetConsulta(id) { return clone(db.crmConsultas.find(c => c.id === id)) },
+    async crmInsertConsulta(row) {
+      const id = db.crmConsultas.reduce((m, c) => Math.max(m, c.id), 0) + 1
+      db.crmConsultas.push({ id, created_at: clock().toISOString(), answer: '', status: 'abierta', answered_at: null, closed_at: null, ...row })
+      return id
+    },
+    async crmUpdateConsulta(id, patch) { const c = db.crmConsultas.find(x => x.id === id); if (c) Object.assign(c, patch) },
     async crmGetProduct(slug) { return clone(db.crmProducts.get(slug)) },
     async crmUpsertProduct(row) { db.crmProducts.set(row.slug, { ...(db.crmProducts.get(row.slug) || {}), ...row }) },
     async crmUpdateProduct(slug, patch) { const p = db.crmProducts.get(slug); if (p) Object.assign(p, patch) },
