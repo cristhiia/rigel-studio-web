@@ -67,7 +67,7 @@ const faq = trialDays => [
   { q: '¿Funciona en iPhone?', a: ['Por ahora no tiene app para iPhone. Desde cualquier compu la podés usar en el navegador.'] },
   {
     q: '¿La puedo usar en la compu?',
-    a: ['Sí: la misma Keelwise abre en el navegador de tu computadora y la podés dejar instalada como app. Cada dispositivo guarda sus propios datos.'],
+    a: ['Sí: la misma Keelwise abre en el navegador de tu computadora y la podés dejar instalada como app. Entrás con el mismo email y ves tus mismos datos en los dos.'],
     link: { to: '/keelwise/escritorio', label: 'Ver Keelwise en la compu' },
   },
   {
@@ -88,7 +88,7 @@ const faq = trialDays => [
     q: '¿Qué pasa con mis datos?',
     a: [
       'Tus datos financieros son tuyos. No los vendemos ni los usamos para publicidad.',
-      'Lo que cargás en la app (ingresos, gastos, metas y ahorros) se guarda solo en tu teléfono. Usamos tu email para que puedas entrar con un código y para confirmar que tu suscripción esté activa. Keelwise no usa inteligencia artificial ni envía tus datos financieros a terceros. El detalle completo está en la política de privacidad.',
+      'Lo que cargás en la app (ingresos, gastos, metas y ahorros) se guarda en tu teléfono y en una copia privada de tu cuenta, así lo ves desde cualquier dispositivo. Usamos tu email para que puedas entrar con un código y para confirmar que tu suscripción esté activa. Keelwise no usa inteligencia artificial ni envía tus datos financieros a terceros. El detalle completo está en la política de privacidad.',
     ],
     link: { to: '/privacidad', label: 'Ver política de privacidad' },
   },

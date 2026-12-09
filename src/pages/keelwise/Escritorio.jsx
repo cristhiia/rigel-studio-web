@@ -19,12 +19,12 @@ const STEPS = [
 
 const FACTS = [
   {
-    title: 'Cada dispositivo guarda sus datos',
-    text: 'Lo que anotás en la compu queda en esa compu, y lo del celular en el celular: no se mezclan. Es el precio de que tus gastos no pasen por ningún servidor.',
+    title: 'Tus datos te siguen a todos lados',
+    text: 'Entrás con el mismo email y ves lo mismo en la compu y en el celular: lo que anotás en uno aparece en el otro. Si no hay internet, sigue funcionando y se sincroniza cuando vuelve.',
   },
   {
-    title: 'Ojo con borrar el historial',
-    text: 'Si borrás los datos del navegador, se borran también los gastos guardados en esa compu.',
+    title: 'Borrar el historial no borra tus datos',
+    text: 'Si limpiás los datos del navegador, al volver a entrar con tu email se descargan de nuevo tus gastos desde tu cuenta.',
   },
   {
     title: 'Sin IA y sin publicidad',

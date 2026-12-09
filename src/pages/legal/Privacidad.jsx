@@ -25,7 +25,7 @@ const SECTIONS = [
     ],
     list: [
       'Tu cuenta (email): la usamos para que inicies sesión con un código y para verificar que tu suscripción esté activa. Se guarda en la base de datos de Keelwise (Supabase).',
-      'La información que cargás en la app (ingresos, gastos, categorías, metas, ahorros y tu perfil) se guarda solo en tu teléfono. No se envía a nuestros servidores.',
+      'La información que cargás en la app (ingresos, gastos, categorías, metas, ahorros y tu perfil) se guarda en tu teléfono y se sincroniza con una copia privada asociada a tu cuenta en la base de datos de Keelwise (Supabase), para que la veas desde cualquier dispositivo donde entres con tu email. Solo vos podés leer o modificar esa copia con tu sesión (protegida con seguridad por filas). No la vendemos ni la usamos para publicidad. Para ofrecer soporte técnico, quien administra la base de datos podría tener acceso técnico a ella.',
       'Estado de tu suscripción (activa, en prueba o vencida) y fechas de vigencia, en la base de datos de Keelwise (Supabase).',
       'Región de los servidores de Supabase: Este de Estados Unidos (us-east-1).',
     ],
