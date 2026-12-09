@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePageMeta } from '../../lib/seo';
 import { adminRequest, fetchAdminSummary, getAdminClient } from '../../lib/adminAuth';
@@ -137,6 +137,15 @@ export default function Admin() {
   const [email, setEmail] = useState('');
   const [client, setClient] = useState(null);
   const [tab, setTab] = useState('productos');
+  const tabsRef = useRef(null);
+  // En el celular el menú se desliza: deja la pestaña activa a la vista.
+  useEffect(() => {
+    const bar = tabsRef.current;
+    const list = data && data.role === 'vendedora' ? TABS_VENDEDORA : TABS;
+    const on = bar && bar.children[list.findIndex(([id]) => id === tab)];
+    if (!bar || !on || bar.scrollWidth <= bar.clientWidth) return;
+    bar.scrollTo({ left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  }, [tab, data]);
   const [crm, setCrm] = useState(null);
   const [crmError, setCrmError] = useState('');
   const [adsProduct, setAdsProduct] = useState('');
@@ -214,8 +223,20 @@ export default function Admin() {
       <style>{`
         .adm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
         .adm-kpi--wide { grid-column: span 2; }
+        .adm-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+        .adm-tabs > button { flex: 1 1 0; min-width: 0; padding: 10px 4px !important; font-size: 0.95rem !important; }
         @media (max-width: 860px) {
           .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 720px) {
+          .adm-tabs {
+            flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+            scrollbar-width: none; gap: 6px; margin: 0 -16px 24px; padding: 2px 16px 6px;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%);
+          }
+          .adm-tabs::-webkit-scrollbar { display: none; }
+          .adm-tabs > button { flex: 0 0 auto; padding: 8px 18px !important; min-height: 40px !important; font-size: 0.95rem !important; scroll-snap-align: center; }
         }
         @media (max-width: 640px) {
           .adm-user { display: none; }
@@ -230,9 +251,9 @@ export default function Admin() {
       `}</style>
 
       <section style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 16px 96px' }}>
-        <div role="tablist" aria-label="Secciones" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 28 }}>
+        <div role="tablist" aria-label="Secciones" className="adm-tabs" ref={tabsRef}>
           {tabs.map(([id, label]) => (
-            <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)} style={{ flex: '1 1 auto', padding: '10px 12px', fontSize: '0.95rem' }}>{label}</Btn>
+            <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)}>{label}</Btn>
           ))}
         </div>
 
