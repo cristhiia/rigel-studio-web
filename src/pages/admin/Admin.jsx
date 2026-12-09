@@ -19,6 +19,15 @@ import { Btn, Notice } from './adminUi';
 const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
 // La vendedora (VENDEDORA_EMAILS) solo ve las apps y la publicidad: nada de cobros ni ingresos.
 const TABS_VENDEDORA = [['apps', 'Apps'], ['publicidad', 'Publicidad']];
+const TAB_ICONS = {
+  productos: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
+  apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  practica: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  publicidad: '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>',
+  resumen: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  suscriptores: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.3 3.3 0 010 6.2M18 14.8c2 .6 3.3 2.2 3.5 5"/>',
+  ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+};
 const TYPE_LABEL = { subscription: 'Suscripción', one_time: 'Pago único' };
 const ORDER_STATUS = {
   created: 'Iniciado',
@@ -228,15 +237,24 @@ export default function Admin() {
         @media (max-width: 860px) {
           .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
+        .adm-bottom { display: none; }
         @media (max-width: 720px) {
-          .adm-tabs {
-            flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
-            scrollbar-width: none; gap: 6px; margin: 0 -16px 24px; padding: 2px 16px 6px;
-            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%);
-            mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%);
+          .adm-tabs { display: none; }
+          .adm-bottom {
+            display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; overflow-x: auto; scrollbar-width: none;
+            -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+            background: rgba(10, 14, 26, 0.88); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+            border-top: 1px solid ${LINE}; border-radius: 22px 22px 0 0; padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+            box-shadow: 0 -18px 40px -22px rgba(0, 0, 0, 0.9);
           }
-          .adm-tabs::-webkit-scrollbar { display: none; }
-          .adm-tabs > button { flex: 0 0 auto; padding: 8px 18px !important; min-height: 40px !important; font-size: 0.95rem !important; scroll-snap-align: center; }
+          .adm-bottom::-webkit-scrollbar { display: none; }
+          .adm-bottom button {
+            flex: 1 0 auto; min-width: 76px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 10px 6px;
+            background: none; border: 0; border-radius: 16px; color: ${CREAM_85}; font: 500 11.5px ${BODY}; cursor: pointer; scroll-snap-align: center;
+            -webkit-tap-highlight-color: transparent; transition: color 0.15s, background 0.15s;
+          }
+          .adm-bottom button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+          .adm-bottom button.on { color: ${GOLD}; background: rgba(212, 175, 55, 0.12); font-weight: 600; }
         }
         @media (max-width: 640px) {
           .adm-user { display: none; }
@@ -250,12 +268,20 @@ export default function Admin() {
         }
       `}</style>
 
-      <section style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 16px 96px' }}>
-        <div role="tablist" aria-label="Secciones" className="adm-tabs" ref={tabsRef}>
+      <section style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 16px 120px' }}>
+        <div role="tablist" aria-label="Secciones" className="adm-tabs">
           {tabs.map(([id, label]) => (
             <Btn key={id} kind={tab === id ? 'primary' : 'ghost'} onClick={() => setTab(id)}>{label}</Btn>
           ))}
         </div>
+        <nav className="adm-bottom" aria-label="Secciones" ref={tabsRef}>
+          {tabs.map(([id, label]) => (
+            <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TAB_ICONS[id] }} />
+              {label}
+            </button>
+          ))}
+        </nav>
 
         {(tab === 'productos' || tab === 'publicidad') && !crm && (
           crmError
