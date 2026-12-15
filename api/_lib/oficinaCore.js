@@ -1,0 +1,103 @@
+// La Oficina de Rigel Studio — lógica pura compartida por el servidor y la página.
+// Sin red ni base: se testea con vitest (tests/oficina.test.js).
+
+export const STATES = [
+  { id: 'idea', label: 'Idea', hint: 'Dibujada en el plano, sin construir' },
+  { id: 'desarrollo', label: 'En desarrollo', hint: 'Luz prendida, alguien trabajando' },
+  { id: 'trabado', label: 'Trabado', hint: 'Algo bloquea el avance' },
+  { id: 'pausa', label: 'En pausa', hint: 'Luz baja, el personaje duerme' },
+  { id: 'lanzado', label: 'Lanzado', hint: 'Puerta abierta, en la calle' },
+  { id: 'archivado', label: 'Archivado', hint: 'Cajas cerradas' },
+]
+export const STATE_IDS = new Set(STATES.map(s => s.id))
+export const stateLabel = id => (STATES.find(s => s.id === id) || STATES[0]).label
+
+export const WINGS = [
+  { id: 'producto', label: 'Productos' },
+  { id: 'cliente', label: 'Clientes' },
+  { id: 'interno', label: 'Taller interno' },
+  { id: 'idea', label: 'Proyectos propios' },
+]
+export const WING_IDS = new Set(WINGS.map(w => w.id))
+
+// Emblemas que sabe dibujar la página (el personaje lleva uno).
+export const EMBLEMS = [
+  'ancla', 'caja', 'cuaderno', 'lupa', 'media', 'arana', 'reloj', 'pelota', 'camara', 'engranaje', 'compas',
+  'megafono', 'pantalla', 'orbita', 'telescopio', 'virus', 'prisma', 'microfono', 'tijera', 'claqueta', 'candado', 'estrella',
+]
+export const EMBLEM_IDS = new Set(EMBLEMS)
+export const ASSIGNEES = new Set(['yo', 'juli', 'agente'])
+
+const DAY = 86_400_000
+// Sin movimiento en este tiempo, una oficina en desarrollo se duerme.
+export const SLEEP_DAYS = 21
+// Con trabajo real (commit o tarea hecha) en este tiempo, una oficina en pausa o idea se despierta.
+export const WAKE_DAYS = 3
+
+const ts = iso => {
+  const t = iso ? new Date(iso).getTime() : NaN
+  return Number.isFinite(t) ? t : 0
+}
+export const daysSince = (iso, now) => (ts(iso) ? Math.floor((now.getTime() - ts(iso)) / DAY) : null)
+
+/**
+ * Último movimiento de una oficina: commits, deploys, tareas, bitácora y el último cambio de estado.
+ * `work` es solo trabajo real (commits, deploys y tareas terminadas): lo que despierta a una oficina dormida.
+ */
+export function lastMovement({ oficina, tasks = [], log = [], activity = null }) {
+  const work = [
+    ...(activity?.commits || []).map(c => c.date),
+    ...(activity?.deploys || []).map(d => d.date),
+    ...tasks.filter(t => t.done).map(t => t.done_at),
+  ].reduce((m, iso) => Math.max(m, ts(iso)), 0)
+  const any = [
+    oficina.state_since,
+    ...tasks.map(t => t.created_at),
+    ...log.map(l => l.at),
+  ].reduce((m, iso) => Math.max(m, ts(iso)), work)
+  return { work: work ? new Date(work).toISOString() : null, any: any ? new Date(any).toISOString() : null }
+}
+
+/**
+ * Estado que se ve en la oficina. Parte del estado que eligió Cristhian y lo ajusta con datos reales,
+ * salvo que lo haya fijado (pinned) o esté archivado.
+ * Devuelve { state, auto, reason }: auto = true si se apartó del estado elegido.
+ */
+export function effectiveState({ oficina, tasks = [], log = [], activity = null, now = new Date() }) {
+  const base = STATE_IDS.has(oficina.state) ? oficina.state : 'idea'
+  if (oficina.pinned || base === 'archivado') return { state: base, auto: false, reason: oficina.pinned ? 'Estado fijado a mano' : '' }
+
+  const blocked = tasks.filter(t => !t.done && t.blocked).length
+  if (blocked > 0 && base !== 'trabado') {
+    return { state: 'trabado', auto: true, reason: blocked === 1 ? 'Hay una tarea bloqueada' : `Hay ${blocked} tareas bloqueadas` }
+  }
+
+  const mv = lastMovement({ oficina, tasks, log, activity })
+  const workDays = daysSince(mv.work, now)
+  if ((base === 'pausa' || base === 'idea') && workDays !== null && workDays <= WAKE_DAYS) {
+    return { state: 'desarrollo', auto: true, reason: workDays === 0 ? 'Hubo trabajo hoy' : `Hubo trabajo hace ${workDays} ${workDays === 1 ? 'día' : 'días'}` }
+  }
+  const anyDays = daysSince(mv.any, now)
+  if (base === 'desarrollo' && anyDays !== null && anyDays > SLEEP_DAYS) {
+    return { state: 'pausa', auto: true, reason: `Sin movimiento hace ${anyDays} días` }
+  }
+  return { state: base, auto: false, reason: '' }
+}
+
+/** Resumen para la portada: cuántas oficinas hay en cada estado (ya ajustado). */
+export function countByState(list) {
+  const out = Object.fromEntries(STATES.map(s => [s.id, 0]))
+  for (const s of list) out[s] = (out[s] || 0) + 1
+  return out
+}
+
+/** "Etiqueta | https://…" por línea → [{ label, url }]. */
+export function parseLinks(text) {
+  return String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+    const i = line.lastIndexOf('|')
+    const url = (i === -1 ? line : line.slice(i + 1)).trim()
+    let label = i === -1 ? '' : line.slice(0, i).trim()
+    if (!label) { try { label = new URL(url).hostname.replace(/^www\./, '') } catch { label = url } }
+    return { label, url }
+  }).filter(l => /^https?:\/\//.test(l.url))
+}

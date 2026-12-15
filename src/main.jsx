@@ -15,6 +15,7 @@ import Arrepentimiento from './pages/legal/Arrepentimiento.jsx'
 // El panel va en su propio chunk: no suma peso al sitio público.
 const Admin = lazy(() => import('./pages/admin/Admin.jsx'))
 const AdminLogin = lazy(() => import('./pages/admin/AdminLogin.jsx'))
+const OficinaPage = lazy(() => import('./pages/oficina/OficinaPage.jsx'))
 const adminFallback = <div style={{ minHeight: '100vh', background: '#0A0E1A' }} />
 import '@fontsource/space-grotesk/latin-500.css'
 import '@fontsource/space-grotesk/latin-700.css'
@@ -39,6 +40,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/arrepentimiento" element={<Arrepentimiento />} />
           <Route path="/admin" element={<Suspense fallback={adminFallback}><Admin /></Suspense>} />
+          <Route path="/oficina" element={<Suspense fallback={adminFallback}><OficinaPage /></Suspense>} />
           <Route path="/admin/ingresar" element={<Suspense fallback={adminFallback}><AdminLogin /></Suspense>} />
         </Routes>
       </BrowserRouter>

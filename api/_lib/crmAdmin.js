@@ -7,6 +7,7 @@
 import { BillingError, allow, deps, isAdminUser, isStaffUser, normalizeEmail, parseAdminEmails } from './billing.js'
 import { bad, guard, isPlainObject, limiters } from './billingAdmin.js'
 import { bearerToken, clientIp, hashKey, logSafe, send } from './http.js'
+import { OFICINA_ACTIONS, loadActivity } from './oficina.js'
 
 export const PRODUCT_STATUS = new Set(['idea', 'desarrollo', 'beta', 'vendiendo', 'pausado', 'archivado'])
 export const LOG_KINDS = new Set(['avance', 'decision', 'nota'])
@@ -347,6 +348,12 @@ export async function handleAdminCrm(req, res) {
     try {
       const g = await guardStaff(req, res, { method: 'GET', limiter: limiters.read })
       if (!g) return
+      const view = req.query && typeof req.query.view === 'string' ? req.query.view : ''
+      if (view === 'oficina' || view === 'actividad') {
+        // La oficina es solo del admin.
+        if (g.role !== 'admin') return send(res, 404, { error: 'No encontrado' })
+        return send(res, 200, view === 'oficina' ? await g.store.oficinaList() : await loadActivity(g))
+      }
       const data = await g.store.crmList()
       if (g.role === 'vendedora') {
         return send(res, 200, {
@@ -377,9 +384,12 @@ export async function handleAdminCrm(req, res) {
       return send(res, 429, { error: 'Demasiadas acciones, esperá un minuto' })
     }
     const body = req.body
-    if (!isPlainObject(body) || typeof body.action !== 'string' || !Object.hasOwn(ACTIONS, body.action)) {
-      return bad(res, 'Acción inválida')
+    if (!isPlainObject(body) || typeof body.action !== 'string') return bad(res, 'Acción inválida')
+    if (Object.hasOwn(OFICINA_ACTIONS, body.action)) {
+      if (g.role !== 'admin') return send(res, 404, { error: 'No encontrado' })
+      return send(res, 200, await OFICINA_ACTIONS[body.action](g, body))
     }
+    if (!Object.hasOwn(ACTIONS, body.action)) return bad(res, 'Acción inválida')
     if (g.role === 'vendedora') {
       // Puede proponer ideas nuevas (piezas en estado "idea"), hacer consultas y cerrar las suyas: no edita ni borra nada más.
       if (body.action === 'creative_save') {

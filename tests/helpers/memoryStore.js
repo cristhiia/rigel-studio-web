@@ -41,6 +41,9 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
     crmLog: [],
     crmCreatives: [],
     crmConsultas: [],
+    oficinas: new Map(),
+    oficinaTasks: [],
+    oficinaLog: [],
   }
   const key = (email, slug) => `${email}|${slug}`
   const clone = v => (v ? { ...v } : null)
@@ -175,6 +178,41 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
         log: [...db.crmLog].reverse().map(clone),
         creatives: [...db.crmCreatives].reverse().map(clone),
       }
+    },
+    async oficinaList() {
+      return {
+        oficinas: [...db.oficinas.values()].sort((a, b) => a.sort_order - b.sort_order).map(clone),
+        tasks: [...db.oficinaTasks].reverse().map(clone),
+        log: [...db.oficinaLog].reverse().map(clone),
+      }
+    },
+    async oficinaGet(slug) { return clone(db.oficinas.get(slug)) },
+    async oficinaUpsert(row) {
+      const prev = db.oficinas.get(row.slug)
+      db.oficinas.set(row.slug, { state_since: clock().toISOString(), ...(prev || {}), ...row })
+    },
+    async oficinaUpdate(slug, patch) { const o = db.oficinas.get(slug); if (o) Object.assign(o, patch) },
+    async oficinaInsertLog(row) {
+      const id = db.oficinaLog.reduce((m, l) => Math.max(m, l.id), 0) + 1
+      db.oficinaLog.push({ id, at: clock().toISOString(), ...row })
+    },
+    async oficinaDeleteLog(id) { db.oficinaLog = db.oficinaLog.filter(l => l.id !== id) },
+    async oficinaGetTask(id) { return clone(db.oficinaTasks.find(t => t.id === id)) },
+    async oficinaInsertTask(row) {
+      const id = db.oficinaTasks.reduce((m, t) => Math.max(m, t.id), 0) + 1
+      db.oficinaTasks.push({ id, done: false, blocked: false, done_at: null, created_at: clock().toISOString(), ...row })
+      return id
+    },
+    async oficinaUpdateTask(id, patch) { const t = db.oficinaTasks.find(x => x.id === id); if (t) Object.assign(t, patch) },
+    async oficinaDeleteTask(id) { db.oficinaTasks = db.oficinaTasks.filter(t => t.id !== id) },
+    async entitlementCounts() {
+      const out = {}
+      for (const e of db.entitlements.values()) {
+        if (!['active', 'trial', 'past_due'].includes(e.status)) continue
+        const c = out[e.product_slug] || (out[e.product_slug] = { active: 0, trial: 0, past_due: 0 })
+        c[e.status] += 1
+      }
+      return out
     },
     async crmConsultasList(author) {
       return db.crmConsultas.filter(c => !author || c.author_email === author).reverse().map(clone)

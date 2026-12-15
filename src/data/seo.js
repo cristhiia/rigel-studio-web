@@ -25,6 +25,11 @@ export const ROUTE_META = {
     description: 'Rigel Studio, estudio de software en San Juan, Argentina.',
     noindex: true,
   },
+  '/oficina': {
+    title: 'La oficina | Rigel Studio',
+    description: 'Rigel Studio, estudio de software en San Juan, Argentina.',
+    noindex: true,
+  },
   '/admin/ingresar': {
     title: 'Rigel Studio',
     description: 'Rigel Studio, estudio de software en San Juan, Argentina.',

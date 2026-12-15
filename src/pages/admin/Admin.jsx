@@ -12,15 +12,17 @@ import Ads from './Ads';
 import Apps from './Apps';
 import Practica from './Practica';
 import Consultas from './Consultas';
+import Oficina from '../oficina/Oficina';
 import { Btn, Notice } from './adminUi';
 
 // /admin — panel de gestión (Productos | Publicidad | Cobros | Suscriptores | Ajustes). Sin sesión o sin permiso (el servidor
 // responde 404) vuelve a la home sin explicar por qué.
 
-const TABS = [['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
+const TABS = [['oficina', 'Oficina'], ['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
 // La vendedora (VENDEDORA_EMAILS) solo ve las apps y la publicidad: nada de cobros ni ingresos.
 const TABS_VENDEDORA = [['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas']];
 const TAB_ICONS = {
+  oficina: '<path d="M3 3h18v18H3zM12 3v10M3 12h9M15 21v-4h4"/>',
   productos: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
   apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   practica: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
@@ -147,7 +149,7 @@ export default function Admin() {
   const [data, setData] = useState(null);
   const [email, setEmail] = useState('');
   const [client, setClient] = useState(null);
-  const [tab, setTab] = useState('productos');
+  const [tab, setTab] = useState('oficina');
   const tabsRef = useRef(null);
   // En el celular el menú se desliza: deja la pestaña activa a la vista.
   useEffect(() => {
@@ -324,6 +326,14 @@ export default function Admin() {
           crmError
             ? <Notice kind="error">{crmError}. Si recién se publicó esta versión, falta aplicar la migración del CRM.</Notice>
             : <p style={{ color: CREAM_85 }}>Cargando…</p>
+        )}
+        {tab === 'oficina' && !isSeller && client && (
+          <>
+            <p style={{ margin: '0 0 16px', color: CREAM_85 }}>
+              También la podés abrir sola en <a href="/oficina" style={{ color: GOLD }}>rigelstudio.com.ar/oficina</a> e instalarla como app.
+            </p>
+            <Oficina client={client} />
+          </>
         )}
         {tab === 'apps' && <Apps role={data.role} />}
         {tab === 'practica' && <Practica role={data.role} />}

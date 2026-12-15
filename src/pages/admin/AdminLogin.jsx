@@ -25,7 +25,9 @@ export default function AdminLogin() {
       const client = await getAdminClient();
       const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
-      navigate('/admin', { replace: true });
+      // Solo destinos propios conocidos (nada de redirecciones abiertas).
+      const next = new URLSearchParams(window.location.search).get('next');
+      navigate(next === '/oficina' ? '/oficina' : '/admin', { replace: true });
     } catch {
       setState({ loading: false, error: 'No pudimos ingresar. Revisá el email y la contraseña.' });
     }

@@ -122,6 +122,56 @@ export async function createSupabaseStore({ url, serviceRoleKey }) {
       ])
       return { products, log, creatives }
     },
+    // ── Oficina ──
+    async oficinaList() {
+      const [oficinas, tasks, log] = await Promise.all([
+        many(client.from('crm_oficinas').select('*').order('sort_order').order('name'), 'oficinas'),
+        many(client.from('crm_oficina_tasks').select('*').order('created_at', { ascending: false }).limit(1000), 'oficinaTasks'),
+        many(client.from('crm_oficina_log').select('*').order('at', { ascending: false }).limit(600), 'oficinaLog'),
+      ])
+      return { oficinas, tasks, log }
+    },
+    oficinaGet: slug => one(client.from('crm_oficinas').select('*').eq('slug', slug), 'oficinaGet'),
+    async oficinaUpsert(row) {
+      const { error } = await client.from('crm_oficinas').upsert(row, { onConflict: 'slug' })
+      if (error) fail('oficinaUpsert', error)
+    },
+    async oficinaUpdate(slug, patch) {
+      const { error } = await client.from('crm_oficinas').update(patch).eq('slug', slug)
+      if (error) fail('oficinaUpdate', error)
+    },
+    async oficinaInsertLog(row) {
+      const { error } = await client.from('crm_oficina_log').insert(row)
+      if (error) fail('oficinaInsertLog', error)
+    },
+    async oficinaDeleteLog(id) {
+      const { error } = await client.from('crm_oficina_log').delete().eq('id', id)
+      if (error) fail('oficinaDeleteLog', error)
+    },
+    oficinaGetTask: id => one(client.from('crm_oficina_tasks').select('*').eq('id', id), 'oficinaGetTask'),
+    async oficinaInsertTask(row) {
+      const { data, error } = await client.from('crm_oficina_tasks').insert(row).select('id').single()
+      if (error) fail('oficinaInsertTask', error)
+      return data.id
+    },
+    async oficinaUpdateTask(id, patch) {
+      const { error } = await client.from('crm_oficina_tasks').update(patch).eq('id', id)
+      if (error) fail('oficinaUpdateTask', error)
+    },
+    async oficinaDeleteTask(id) {
+      const { error } = await client.from('crm_oficina_tasks').delete().eq('id', id)
+      if (error) fail('oficinaDeleteTask', error)
+    },
+    // { [product_slug]: { active, trial, past_due } } — solo conteos, sin emails.
+    async entitlementCounts() {
+      const rows = await many(client.from('billing_entitlements').select('product_slug,status').in('status', ['active', 'trial', 'past_due']).limit(20000), 'entitlementCounts')
+      const out = {}
+      for (const r of rows) {
+        const c = out[r.product_slug] || (out[r.product_slug] = { active: 0, trial: 0, past_due: 0 })
+        c[r.status] += 1
+      }
+      return out
+    },
     // ── Consultas de la vendedora ──
     // author = email para traer solo las de esa persona; null trae todas (admin).
     crmConsultasList: author => {
