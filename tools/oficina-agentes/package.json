@@ -2,13 +2,17 @@
   "name": "oficina-agentes",
   "private": true,
   "type": "module",
-  "description": "Agente de La Oficina de Rigel Studio: toma las tareas asignadas a \"Agente\" y trabaja en una rama de cada proyecto.",
+  "description": "Herramientas de La Oficina de Rigel Studio en tu compu: el agente (tareas para \"Agente\") y el sincronizador de notas de Obsidian.",
   "scripts": {
     "start": "node agente.mjs",
     "una-vez": "node agente.mjs --una-vez",
-    "probar": "node agente.mjs --probar"
+    "probar": "node agente.mjs --probar",
+    "notas": "node notas.mjs",
+    "notas:mirar": "node notas.mjs --mirar"
   },
-  "engines": { "node": ">=18.14.0" },
+  "engines": {
+    "node": ">=18.14.0"
+  },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.332"
   }

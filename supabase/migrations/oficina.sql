@@ -91,3 +91,21 @@ alter table public.crm_oficina_tasks
 create index if not exists crm_oficina_tasks_agent_idx on public.crm_oficina_tasks (assignee, agent_status) where not done;
 alter table public.crm_oficina_log drop constraint if exists crm_oficina_log_kind_check;
 alter table public.crm_oficina_log add constraint crm_oficina_log_kind_check check (kind in ('nota', 'estado', 'tarea', 'agente'));
+
+-- ── Notas de Obsidian (migración oficina_notas) ──
+-- Copia de las notas del vault, una carpeta por proyecto (Proyectos/<oficina>/...). La sube el
+-- sincronizador de la compu de Cristhian con la clave de la oficina; la lee solo el admin.
+create table if not exists public.crm_oficina_notes (
+  id            bigint generated always as identity primary key,
+  oficina_slug  text not null references public.crm_oficinas (slug) on delete cascade on update cascade,
+  path          text not null unique check (char_length(path) between 1 and 400),
+  title         text not null check (char_length(title) between 1 and 200),
+  content       text not null default '' check (char_length(content) <= 200000),
+  hash          text not null check (hash ~ '^[a-f0-9]{16,64}$'),
+  vault         text not null default '' check (char_length(vault) <= 100),
+  mtime         timestamptz,
+  synced_at     timestamptz not null default now()
+);
+create index if not exists crm_oficina_notes_slug_idx on public.crm_oficina_notes (oficina_slug, title);
+alter table public.crm_oficina_notes enable row level security;
+revoke all on public.crm_oficina_notes from anon, authenticated;

@@ -1,5 +1,7 @@
 {
   "api": "https://rigelstudio.com.ar",
+  "vault": "C:/Users/Usuario/Google Drive/Mi unidad/Rigel Studio",
+  "nombreVault": "Rigel Studio",
   "oficinas": {
     "keelwise": "C:/Users/Usuario/proyectos/keelwise",
     "panel": "C:/Users/Usuario/proyectos/rigel-studio-web"

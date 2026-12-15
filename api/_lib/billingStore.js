@@ -124,12 +124,13 @@ export async function createSupabaseStore({ url, serviceRoleKey }) {
     },
     // ── Oficina ──
     async oficinaList() {
-      const [oficinas, tasks, log] = await Promise.all([
+      const [oficinas, tasks, log, notes] = await Promise.all([
         many(client.from('crm_oficinas').select('*').order('sort_order').order('name'), 'oficinas'),
         many(client.from('crm_oficina_tasks').select('*').order('created_at', { ascending: false }).limit(1000), 'oficinaTasks'),
         many(client.from('crm_oficina_log').select('*').order('at', { ascending: false }).limit(600), 'oficinaLog'),
+        many(client.from('crm_oficina_notes').select('id,oficina_slug,path,title,vault,mtime').order('title').limit(5000), 'oficinaNotes'),
       ])
-      return { oficinas, tasks, log }
+      return { oficinas, tasks, log, notes }
     },
     oficinaGet: slug => one(client.from('crm_oficinas').select('*').eq('slug', slug), 'oficinaGet'),
     async oficinaUpsert(row) {
@@ -161,6 +162,18 @@ export async function createSupabaseStore({ url, serviceRoleKey }) {
     async oficinaDeleteTask(id) {
       const { error } = await client.from('crm_oficina_tasks').delete().eq('id', id)
       if (error) fail('oficinaDeleteTask', error)
+    },
+    oficinaNoteGet: id => one(client.from('crm_oficina_notes').select('*').eq('id', id), 'oficinaNoteGet'),
+    oficinaNoteHashes: () => many(client.from('crm_oficina_notes').select('path,hash').limit(20000), 'oficinaNoteHashes'),
+    async oficinaNotesUpsert(rows) {
+      const { error } = await client.from('crm_oficina_notes').upsert(rows, { onConflict: 'path' })
+      if (error) fail('oficinaNotesUpsert', error)
+    },
+    async oficinaNotesDelete(paths) {
+      for (let i = 0; i < paths.length; i += 200) {
+        const { error } = await client.from('crm_oficina_notes').delete().in('path', paths.slice(i, i + 200))
+        if (error) fail('oficinaNotesDelete', error)
+      }
     },
     // { [product_slug]: { active, trial, past_due } } — solo conteos, sin emails.
     async entitlementCounts() {

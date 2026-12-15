@@ -5,6 +5,7 @@ import { STATES, WINGS, agentWorking, countByState, effectiveState } from '../..
 import { PLAN, Room } from './Plano';
 import Ficha from './Ficha';
 import Isometrica, { ISO_CSS } from './Isometrica';
+import Edificio, { EDI_CSS } from './Edificio';
 import { Btn, Notice } from '../admin/adminUi';
 
 // La Oficina de Rigel Studio: la planta del estudio con una habitación por proyecto.
@@ -29,6 +30,13 @@ export const OFI_CSS = `
 .ofi-legend button[aria-pressed="true"] { border-color: ${GOLD}; color: ${CREAM}; }
 .ofi-legend button:focus-visible { outline: 2px solid ${GOLD}; outline-offset: 2px; }
 .ofi-legend b { font-family: ${DISPLAY}; color: ${GOLD}; font-variant-numeric: tabular-nums; }
+
+.ofi-locker { all: unset; box-sizing: border-box; position: relative; display: block; cursor: pointer; min-height: 120px; padding: 30px 14px 14px; border-radius: 10px;
+  background: linear-gradient(180deg, #142243, #0D1730); border: 1px solid rgba(212,175,55,0.35); box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); }
+.ofi-locker:hover, .ofi-locker:focus-visible { border-color: ${GOLD}; }
+.ofi-locker:focus-visible { outline: 2px solid ${GOLD}; outline-offset: 2px; }
+.ofi-locker-vents { position: absolute; top: 10px; left: 14px; width: 40px; height: 10px; background: repeating-linear-gradient(180deg, rgba(212,175,55,0.55) 0 2px, transparent 2px 4px); }
+.ofi-locker-handle { position: absolute; right: 10px; top: 50%; width: 4px; height: 22px; border-radius: 2px; background: ${GOLD}; transform: translateY(-50%); }
 @keyframes ofi-blink { 0%, 49% { opacity: 1 } 50%, 100% { opacity: 0 } }
 @keyframes ofi-zz { 0% { opacity: 0; transform: translateY(4px) } 40% { opacity: .9 } 100% { opacity: 0; transform: translateY(-8px) } }
 .ofi-blink { animation: ofi-blink 1.1s steps(1) infinite; }
@@ -60,8 +68,8 @@ export default function Oficina({ client }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState('');
   const [filter, setFilter] = useState('');
-  const [view, setView] = useState(() => { try { return localStorage.getItem('rigel.oficina.vista') || 'iso'; } catch { return 'iso'; } });
-  const changeView = v => { setView(v); try { localStorage.setItem('rigel.oficina.vista', v); } catch { /* sin almacenamiento */ } };
+  const [view, setView] = useState(() => { try { return localStorage.getItem('rigel.oficina.vista2') || 'edificio'; } catch { return 'edificio'; } });
+  const changeView = v => { setView(v); try { localStorage.setItem('rigel.oficina.vista2', v); } catch { /* sin almacenamiento */ } };
 
   const load = useCallback(async () => {
     try {
@@ -96,7 +104,8 @@ export default function Oficina({ client }) {
       const tasks = data.tasks.filter(t => t.oficina_slug === o.slug);
       const log = data.log.filter(l => l.oficina_slug === o.slug);
       const activity = act?.activity?.[o.slug] || null;
-      return { o, tasks, log, activity, eff: effectiveState({ oficina: o, tasks, log, activity, now }) };
+      const notes = (data.notes || []).filter(n => n.oficina_slug === o.slug);
+      return { o, tasks, log, notes, activity, eff: effectiveState({ oficina: o, tasks, log, activity, now }) };
     });
   }, [data, act]);
 
@@ -108,7 +117,7 @@ export default function Oficina({ client }) {
 
   return (
     <div className="ofi">
-      <style>{OFI_CSS + ISO_CSS}</style>
+      <style>{OFI_CSS + ISO_CSS + EDI_CSS}</style>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', justifyContent: 'space-between', gap: 16, margin: '0 0 20px' }}>
         <div style={{ maxWidth: '60ch' }}>
           <h2 style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 'clamp(1.7rem, 4vw, 2.4rem)', letterSpacing: '-0.01em', margin: 0 }}>La oficina</h2>
@@ -118,7 +127,7 @@ export default function Oficina({ client }) {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <div role="group" aria-label="Vista" style={{ display: 'inline-flex', border: '1px solid rgba(240,231,213,0.18)', borderRadius: 100, padding: 3 }}>
-            {[['iso', '3D'], ['plano', 'Plano']].map(([id, label]) => (
+            {[['edificio', 'Edificio'], ['iso', '3D'], ['plano', 'Plano']].map(([id, label]) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => changeView(id)}
                 style={{ minHeight: 38, padding: '6px 16px', borderRadius: 100, border: 0, cursor: 'pointer', fontFamily: DISPLAY, fontWeight: 500, fontSize: '0.95rem', background: view === id ? GOLD : 'transparent', color: view === id ? '#0A0E1A' : CREAM }}>
                 {label}
@@ -145,6 +154,9 @@ export default function Oficina({ client }) {
         </p>
       )}
 
+      {view === 'edificio' && (
+        <Edificio rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} onNew={() => openRoom('__nueva')} />
+      )}
       {view === 'iso' && (
         <Isometrica rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} />
       )}
@@ -182,6 +194,7 @@ export default function Oficina({ client }) {
           isNew={open === '__nueva'}
           onClose={() => openRoom('')}
           onSaved={async slug => { await load(); if (slug) openRoom(slug); }}
+          allNotes={data.notes || []}
         />
       )}
     </div>

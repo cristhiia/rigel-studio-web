@@ -136,3 +136,27 @@ export function buildAgentPrompt(oficina, task) {
 
 /** ¿Hay un agente trabajando en esta oficina ahora? */
 export const agentWorking = tasks => tasks.some(t => !t.done && t.assignee === 'agente' && t.agent_status === 'trabajando')
+
+// ── Notas de Obsidian ──
+// Cada proyecto es una carpeta: Proyectos/<nombre de la oficina>/… La carpeta se reconoce por el
+// identificador de la oficina o por su nombre, sin importar mayúsculas, tildes ni espacios.
+export const NOTES_ROOT = 'Proyectos'
+export const keyOf = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+export function oficinaForFolder(folder, oficinas) {
+  const k = keyOf(folder)
+  if (!k) return null
+  return oficinas.find(o => o.slug === k || keyOf(o.name) === k) || null
+}
+
+/** "Proyectos/Keelwise/Ideas/precio.md" → { folder: 'Keelwise', title: 'precio' }; null si no es una nota de proyecto. */
+export function parseNotePath(path) {
+  if (typeof path !== 'string' || path.length > 400 || !path.endsWith('.md')) return null
+  const parts = path.split('/')
+  if (parts.length < 3 || parts[0] !== NOTES_ROOT) return null
+  if (parts.some(p => !p || p === '.' || p === '..' || p.startsWith('.') || /[\\\u0000-\u001f]/.test(p))) return null
+  return { folder: parts[1], title: parts[parts.length - 1].slice(0, -3) }
+}
+
+/** Link para abrir la nota en Obsidian (escritorio o celular con Obsidian instalado). */
+export const obsidianLink = (vault, path) => `obsidian://open?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(path.replace(/\.md$/, ''))}`

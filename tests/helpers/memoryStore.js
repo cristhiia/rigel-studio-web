@@ -44,6 +44,7 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
     oficinas: new Map(),
     oficinaTasks: [],
     oficinaLog: [],
+    oficinaNotes: [],
   }
   const key = (email, slug) => `${email}|${slug}`
   const clone = v => (v ? { ...v } : null)
@@ -184,6 +185,7 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
         oficinas: [...db.oficinas.values()].sort((a, b) => a.sort_order - b.sort_order).map(clone),
         tasks: [...db.oficinaTasks].reverse().map(clone),
         log: [...db.oficinaLog].reverse().map(clone),
+        notes: db.oficinaNotes.map(({ content, hash, ...n }) => clone(n)),
       }
     },
     async oficinaGet(slug) { return clone(db.oficinas.get(slug)) },
@@ -205,6 +207,16 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
     },
     async oficinaUpdateTask(id, patch) { const t = db.oficinaTasks.find(x => x.id === id); if (t) Object.assign(t, patch) },
     async oficinaDeleteTask(id) { db.oficinaTasks = db.oficinaTasks.filter(t => t.id !== id) },
+    async oficinaNoteGet(id) { return clone(db.oficinaNotes.find(n => n.id === id)) },
+    async oficinaNoteHashes() { return db.oficinaNotes.map(n => ({ path: n.path, hash: n.hash })) },
+    async oficinaNotesUpsert(rows) {
+      for (const r of rows) {
+        const prev = db.oficinaNotes.find(n => n.path === r.path)
+        if (prev) Object.assign(prev, r)
+        else db.oficinaNotes.push({ id: db.oficinaNotes.reduce((m, n) => Math.max(m, n.id), 0) + 1, ...r })
+      }
+    },
+    async oficinaNotesDelete(paths) { db.oficinaNotes = db.oficinaNotes.filter(n => !paths.includes(n.path)) },
     async entitlementCounts() {
       const out = {}
       for (const e of db.entitlements.values()) {

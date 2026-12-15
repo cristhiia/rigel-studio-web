@@ -8,7 +8,7 @@ import { BillingError, deps } from './billing.js'
 import { limiters } from './billingAdmin.js'
 import { clientIp, logSafe, send } from './http.js'
 import { cleanLinks, cleanText } from './crmAdmin.js'
-import { ASSIGNEES, EMBLEM_IDS, STATE_IDS, WING_IDS, stateLabel } from './oficinaCore.js'
+import { ASSIGNEES, EMBLEM_IDS, STATE_IDS, WING_IDS, oficinaForFolder, parseNotePath, stateLabel } from './oficinaCore.js'
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,39}$/
 const REPO_RE = /^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/
@@ -250,6 +250,7 @@ export async function handleAgent(req, res) {
     if (req.method !== 'POST') return send(res, 404, { error: 'No encontrado' })
     const body = req.body
     if (!body || typeof body !== 'object' || Array.isArray(body)) fail('Pedido inválido')
+    if (body.action === 'notas_lista' || body.action === 'notas_subir') return send(res, 200, await syncNotes(store, body, now))
     const t = await store.oficinaGetTask(idOf(body.id))
     if (!t || t.done || t.assignee !== 'agente') fail('Tarea inexistente o no es del agente')
 
@@ -283,4 +284,46 @@ export async function handleAgent(req, res) {
     deps.log.error('[oficina-agente] error:', logSafe(error.message, 200))
     return send(res, 502, { error: 'No se pudo completar' })
   }
+}
+
+// ── Notas de Obsidian: el sincronizador de la compu manda la lista y después solo lo que cambió ──
+const HASH_RE = /^[a-f0-9]{16,64}$/
+const MAX_LIST = 5000
+const MAX_BATCH = 40
+
+async function syncNotes(store, body, now) {
+  const vault = cleanText(body.vault, 100, 'El nombre del vault', { required: true })
+  if (!Array.isArray(body.notes)) fail('Faltan las notas')
+  if (body.action === 'notas_lista') {
+    if (body.notes.length > MAX_LIST) fail(`Máximo ${MAX_LIST} notas`)
+    const incoming = new Map()
+    for (const n of body.notes) {
+      if (!n || !parseNotePath(n.path) || typeof n.hash !== 'string' || !HASH_RE.test(n.hash)) fail('Nota inválida en la lista')
+      incoming.set(n.path, n.hash)
+    }
+    const current = await store.oficinaNoteHashes()
+    // Una lista vacía borraría todo: solo se acepta si el sincronizador lo pide explícitamente.
+    if (incoming.size === 0 && current.length > 0 && body.vaciar !== true) fail('La lista llegó vacía: no borro nada')
+    const gone = current.filter(c => !incoming.has(c.path)).map(c => c.path)
+    if (gone.length) await store.oficinaNotesDelete(gone)
+    const known = new Map(current.map(c => [c.path, c.hash]))
+    const need = [...incoming].filter(([p, h]) => known.get(p) !== h).map(([p]) => p)
+    return { ok: true, need, deleted: gone.length }
+  }
+  if (body.notes.length > MAX_BATCH) fail(`Máximo ${MAX_BATCH} notas por envío`)
+  const { oficinas } = await store.oficinaList()
+  const rows = []
+  const sinOficina = new Set()
+  for (const n of body.notes) {
+    const parsed = n && parseNotePath(n.path)
+    if (!parsed || typeof n.hash !== 'string' || !HASH_RE.test(n.hash)) fail('Nota inválida')
+    const o = oficinaForFolder(parsed.folder, oficinas)
+    if (!o) { sinOficina.add(parsed.folder); continue }
+    const content = typeof n.content === 'string' ? n.content : ''
+    if (content.length > 200000) fail(`La nota ${n.path} es demasiado larga`)
+    const mtime = typeof n.mtime === 'string' && !Number.isNaN(Date.parse(n.mtime)) ? new Date(n.mtime).toISOString() : null
+    rows.push({ oficina_slug: o.slug, path: n.path, title: parsed.title.slice(0, 200) || 'Sin título', content, hash: n.hash, vault, mtime, synced_at: now })
+  }
+  if (rows.length) await store.oficinaNotesUpsert(rows)
+  return { ok: true, saved: rows.length, sin_oficina: [...sinOficina] }
 }

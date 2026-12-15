@@ -349,9 +349,14 @@ export async function handleAdminCrm(req, res) {
       const g = await guardStaff(req, res, { method: 'GET', limiter: limiters.read })
       if (!g) return
       const view = req.query && typeof req.query.view === 'string' ? req.query.view : ''
-      if (view === 'oficina' || view === 'actividad') {
+      if (view === 'oficina' || view === 'actividad' || view === 'nota') {
         // La oficina es solo del admin.
         if (g.role !== 'admin') return send(res, 404, { error: 'No encontrado' })
+        if (view === 'nota') {
+          const id = Number(req.query.id)
+          const note = Number.isSafeInteger(id) && id > 0 ? await g.store.oficinaNoteGet(id) : null
+          return note ? send(res, 200, { note }) : send(res, 404, { error: 'Esa nota no existe' })
+        }
         return send(res, 200, view === 'oficina' ? await g.store.oficinaList() : await loadActivity(g))
       }
       const data = await g.store.crmList()

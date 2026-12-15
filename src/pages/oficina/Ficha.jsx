@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { adminRequest } from '../../lib/adminAuth';
 import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageStyles';
-import { AGENT_STATUS, EMBLEMS, STATES, WINGS, agentWorking, buildAgentPrompt, parseLinks, stateLabel } from '../../../api/_lib/oficinaCore.js';
+import { AGENT_STATUS, EMBLEMS, NOTES_ROOT, STATES, WINGS, agentWorking, buildAgentPrompt, obsidianLink, parseLinks, stateLabel } from '../../../api/_lib/oficinaCore.js';
+import { Markdown } from './Nota';
 import { Emblem, PLAN, Room } from './Plano';
 import { relDate } from './Oficina';
 import { Btn, Field, Notice, inputStyle } from '../admin/adminUi';
@@ -37,7 +38,7 @@ function Chip({ on, children, onClick, color = GOLD, disabled }) {
   );
 }
 
-export default function Ficha({ client, room, isNew, onClose, onSaved }) {
+export default function Ficha({ client, room, isNew, onClose, onSaved, allNotes = [] }) {
   const o = room ? room.o : null;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -91,6 +92,25 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
     }
   }
   const [showPrompt, setShowPrompt] = useState(null);
+  const [reading, setReading] = useState(null); // { meta, content, error }
+
+  async function openNote(meta) {
+    setReading({ meta, content: null });
+    panel.current?.scrollTo({ top: 0 });
+    try {
+      const { note } = await adminRequest(client, 'crm', { query: { view: 'nota', id: String(meta.id) } });
+      setReading({ meta, content: note.content });
+    } catch (err) {
+      setReading({ meta, content: '', error: err.message });
+    }
+  }
+  const openWiki = title => {
+    const t = title.trim().toLowerCase();
+    const mine = room ? room.notes : [];
+    const found = mine.find(n => n.title.toLowerCase() === t) || allNotes.find(n => n.title.toLowerCase() === t);
+    if (found) openNote(found);
+    else setMsg({ kind: 'warn', text: `La nota "${title}" no está en ninguna oficina (solo se suben las de ${NOTES_ROOT}/).` });
+  };
 
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
@@ -135,7 +155,20 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
 
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
-        {o && !editing && (
+        {o && !editing && reading && (
+          <div style={{ marginTop: 18 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+              <Btn onClick={() => setReading(null)}>Volver a la oficina</Btn>
+              <a href={obsidianLink(reading.meta.vault || 'Rigel Studio', reading.meta.path)} style={{ color: '#0A0E1A', background: GOLD, borderRadius: 100, padding: '10px 18px', textDecoration: 'none', fontWeight: 600 }}>Abrir en Obsidian</a>
+            </div>
+            <p style={{ ...muted, fontSize: '0.85rem' }}>{reading.meta.path.split('/').slice(2, -1).join(' / ') || o.name}{reading.meta.mtime ? `, editada ${relDate(reading.meta.mtime)}` : ''}</p>
+            <h3 style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: '1.6rem', margin: '4px 0 14px' }}>{reading.meta.title}</h3>
+            {reading.error && <Notice kind="error">{reading.error}</Notice>}
+            {reading.content === null ? <p style={muted}>Abriendo la nota…</p> : <Markdown text={reading.content} onWiki={openWiki} title={reading.meta.title} />}
+          </div>
+        )}
+
+        {o && !editing && !reading && (
           <>
             <div style={{ margin: '18px 0 6px', background: PLAN.bg, border: `1px solid ${LINE}`, padding: 8 }}>
               <Room state={eff.state} emblem={o.emblem} agent={agentWorking(room.tasks)} title={`${o.name}: ${stateLabel(eff.state)}`} />
@@ -165,6 +198,26 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
                 <textarea value={nextStep} onChange={e => setNextStep(e.target.value)} maxLength={300} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
                 {nextStep !== o.next_step && <Btn type="submit" kind="primary" disabled={busy} style={{ marginTop: 10 }}>Guardar paso</Btn>}
               </form>
+            </div>
+
+            <div style={section}>
+              <h3 style={h3}>Casilleros</h3>
+              {room.notes.length === 0 ? (
+                <p style={muted}>
+                  Todavía no hay notas. Todo lo que guardes en Obsidian dentro de {NOTES_ROOT}/{o.name}/ aparece acá como un casillero.
+                </p>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+                  {room.notes.map(n => (
+                    <button key={n.id} type="button" onClick={() => openNote(n)} className="ofi-locker">
+                      <span aria-hidden="true" className="ofi-locker-vents" />
+                      <span style={{ display: 'block', fontFamily: DISPLAY, fontWeight: 500, fontSize: '0.98rem', color: CREAM, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{n.title}</span>
+                      <span style={{ display: 'block', fontSize: '0.8rem', color: CREAM_85, marginTop: 4 }}>{n.path.split('/').slice(2, -1).join(' / ') || 'General'}</span>
+                      <span aria-hidden="true" className="ofi-locker-handle" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div style={section}>

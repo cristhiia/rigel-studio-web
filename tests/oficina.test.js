@@ -188,3 +188,71 @@ describe('buildAgentPrompt', () => {
     expect(p).not.toContain('Notas del proyecto')
   })
 })
+
+describe('notas de Obsidian', () => {
+  const KEY = 'k'.repeat(40)
+  const AG = { 'x-oficina-agent': KEY }
+  const H = c => (c.repeat(16)).slice(0, 16)
+  beforeEach(() => { process.env.OFICINA_AGENT_KEY = KEY })
+  afterEach(() => { delete process.env.OFICINA_AGENT_KEY })
+
+  it('lista → pide solo lo nuevo, sube, borra lo que ya no está; el admin las lee', async () => {
+    await save()
+    await save({ slug: 'web-rigel', name: 'Web Rigel Studio' })
+    const list1 = await call(crm, post({ action: 'notas_lista', vault: 'Rigel Studio', notes: [
+      { path: 'Proyectos/Keelwise/Inicio.md', hash: H('a') },
+      { path: 'Proyectos/web rigel studio/Ideas.md', hash: H('b') },
+    ] }, AG))
+    expect(list1.body.need).toEqual(['Proyectos/Keelwise/Inicio.md', 'Proyectos/web rigel studio/Ideas.md'])
+    const up = await call(crm, post({ action: 'notas_subir', vault: 'Rigel Studio', notes: [
+      { path: 'Proyectos/Keelwise/Inicio.md', hash: H('a'), content: '# Hola', mtime: '2026-12-15T10:00:00Z' },
+      { path: 'Proyectos/web rigel studio/Ideas.md', hash: H('b'), content: 'x' },
+      { path: 'Proyectos/Desconocido/x.md', hash: H('c'), content: 'x' },
+    ] }, AG))
+    expect(up.body).toMatchObject({ saved: 2, sin_oficina: ['Desconocido'] })
+    expect(t.store.db.oficinaNotes.map(n => n.oficina_slug)).toEqual(['keelwise', 'web-rigel'])
+
+    const list2 = await call(crm, post({ action: 'notas_lista', vault: 'Rigel Studio', notes: [{ path: 'Proyectos/Keelwise/Inicio.md', hash: H('a') }] }, AG))
+    expect(list2.body).toMatchObject({ need: [], deleted: 1 })
+
+    const view = await call(crm, get({ view: 'oficina' }, ADMIN))
+    expect(view.body.notes).toEqual([expect.objectContaining({ title: 'Inicio', oficina_slug: 'keelwise' })])
+    expect(view.body.notes[0].content).toBeUndefined()
+    const one = await call(crm, get({ view: 'nota', id: String(view.body.notes[0].id) }, ADMIN))
+    expect(one.body.note.content).toBe('# Hola')
+    expect((await call(crm, get({ view: 'nota', id: String(view.body.notes[0].id) }, VEND))).statusCode).toBe(404)
+  })
+  it('rechaza rutas raras y no deja subir sin clave', async () => {
+    await save()
+    for (const path of ['../x.md', 'Proyectos/Keelwise/../../x.md', 'Otra/Keelwise/x.md', 'Proyectos/Keelwise/x.txt', 'Proyectos/.obsidian/x.md']) {
+      expect((await call(crm, post({ action: 'notas_lista', vault: 'V', notes: [{ path, hash: H('a') }] }, AG))).statusCode).toBe(400)
+    }
+    delete process.env.OFICINA_AGENT_KEY
+    expect((await call(crm, post({ action: 'notas_lista', vault: 'V', notes: [] }, AG))).statusCode).toBe(404)
+  })
+})
+
+describe('oficinaForFolder', () => {
+  it('reconoce por identificador o nombre, sin tildes ni mayúsculas', async () => {
+    const { oficinaForFolder } = await import('../api/_lib/oficinaCore.js')
+    const list = [{ slug: 'gestionpro', name: 'GestiónPro' }, { slug: 'campos-labb', name: 'Chatbot Campos Labb' }]
+    expect(oficinaForFolder('GestiónPro', list).slug).toBe('gestionpro')
+    expect(oficinaForFolder('Chatbot Campos Labb', list).slug).toBe('campos-labb')
+    expect(oficinaForFolder('campos-labb', list).slug).toBe('campos-labb')
+    expect(oficinaForFolder('Otra', list)).toBeNull()
+  })
+})
+
+describe('notas: lista vacía', () => {
+  it('no borra todo por una lista vacía salvo que se pida', async () => {
+    process.env.OFICINA_AGENT_KEY = 'k'.repeat(40)
+    const AG = { 'x-oficina-agent': 'k'.repeat(40) }
+    await save()
+    await call(crm, post({ action: 'notas_subir', vault: 'V', notes: [{ path: 'Proyectos/Keelwise/a.md', hash: 'a'.repeat(16), content: 'x' }] }, AG))
+    expect((await call(crm, post({ action: 'notas_lista', vault: 'V', notes: [] }, AG))).statusCode).toBe(400)
+    expect(t.store.db.oficinaNotes).toHaveLength(1)
+    expect((await call(crm, post({ action: 'notas_lista', vault: 'V', notes: [], vaciar: true }, AG))).statusCode).toBe(200)
+    expect(t.store.db.oficinaNotes).toHaveLength(0)
+    delete process.env.OFICINA_AGENT_KEY
+  })
+})
