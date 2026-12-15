@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { adminRequest } from '../../lib/adminAuth';
 import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageStyles';
-import { EMBLEMS, STATES, WINGS, parseLinks, stateLabel } from '../../../api/_lib/oficinaCore.js';
+import { AGENT_STATUS, EMBLEMS, STATES, WINGS, agentWorking, buildAgentPrompt, parseLinks, stateLabel } from '../../../api/_lib/oficinaCore.js';
 import { Emblem, PLAN, Room } from './Plano';
 import { relDate } from './Oficina';
 import { Btn, Field, Notice, inputStyle } from '../admin/adminUi';
@@ -80,6 +80,18 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
     }
   }
 
+  async function copyPrompt(t) {
+    const text = buildAgentPrompt(o, t);
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg({ kind: 'info', text: 'Prompt copiado. Abrí Claude Code en la carpeta del proyecto y pegalo.' });
+    } catch {
+      setMsg({ kind: 'warn', text: 'No se pudo copiar solo: seleccioná el texto de abajo.' });
+      setShowPrompt(t.id);
+    }
+  }
+  const [showPrompt, setShowPrompt] = useState(null);
+
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   async function saveForm(e) {
@@ -126,7 +138,7 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
         {o && !editing && (
           <>
             <div style={{ margin: '18px 0 6px', background: PLAN.bg, border: `1px solid ${LINE}`, padding: 8 }}>
-              <Room state={eff.state} emblem={o.emblem} title={`${o.name}: ${stateLabel(eff.state)}`} />
+              <Room state={eff.state} emblem={o.emblem} agent={agentWorking(room.tasks)} title={`${o.name}: ${stateLabel(eff.state)}`} />
             </div>
             {eff.auto && <p style={{ ...muted, fontSize: '0.92rem' }}>Se ve {stateLabel(eff.state).toLowerCase()} aunque elegiste {stateLabel(o.state).toLowerCase()}: {eff.reason.toLowerCase()}.</p>}
 
@@ -174,6 +186,30 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
                         </Chip>
                         <Chip disabled={busy} onClick={() => act({ action: 'tarea_delete', id: t.id })}>Borrar</Chip>
                       </div>
+                      {t.assignee === 'agente' && (
+                        <div style={{ marginTop: 10, paddingLeft: 12, borderLeft: `2px solid ${t.agent_status === 'fallo' ? PLAN.ember : GOLD}` }}>
+                          <p style={{ margin: 0, color: t.agent_status === 'fallo' ? PLAN.ember : GOLD, fontSize: '0.92rem' }}>
+                            {AGENT_STATUS[t.agent_status || '']}
+                            {t.agent_branch ? `, en la rama ${t.agent_branch}` : ''}
+                            {t.agent_cost_usd !== null && t.agent_cost_usd !== undefined ? ` (US$ ${Number(t.agent_cost_usd).toFixed(2)})` : ''}
+                          </p>
+                          {t.agent_output && (
+                            <details style={{ marginTop: 6 }}>
+                              <summary style={{ cursor: 'pointer', color: CREAM_85, minHeight: 32 }}>Qué hizo</summary>
+                              <p style={{ ...muted, whiteSpace: 'pre-wrap', fontSize: '0.92rem', marginTop: 6 }}>{t.agent_output}</p>
+                            </details>
+                          )}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            <Chip disabled={busy} onClick={() => copyPrompt(t)}>Copiar prompt para Claude Code</Chip>
+                            {(t.agent_status === 'revisar' || t.agent_status === 'fallo') && (
+                              <Chip disabled={busy} onClick={() => act({ action: 'tarea_update', id: t.id, agent_status: '' }, 'Volvió a la cola del agente')}>Volver a la cola</Chip>
+                            )}
+                          </div>
+                          {showPrompt === t.id && (
+                            <textarea readOnly value={buildAgentPrompt(o, t)} rows={8} onFocus={e => e.target.select()} style={{ ...inputStyle, marginTop: 8, fontSize: '0.85rem' }} />
+                          )}
+                        </div>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -260,7 +296,7 @@ export default function Ficha({ client, room, isNew, onClose, onSaved }) {
                   : 'Todavía sin agente. Escribí en Datos qué haría el agente de esta oficina; las tareas asignadas a "Agente" quedan esperándolo.'}
               </p>
               <p style={{ ...muted, fontSize: '0.9rem', marginTop: 8 }}>
-                Tareas para el agente: {open.filter(t => t.assignee === 'agente').length}
+                Tareas para el agente: {open.filter(t => t.assignee === 'agente').length}. Cada una se puede copiar como prompt para Claude Code, o la toma sola el agente automático de tu compu.
               </p>
             </div>
 

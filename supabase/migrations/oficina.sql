@@ -78,3 +78,16 @@ on conflict (slug) do nothing;
 insert into public.crm_oficina_log (oficina_slug, kind, text)
 select slug, 'nota', 'Se abrió la oficina' from public.crm_oficinas
 where not exists (select 1 from public.crm_oficina_log l where l.oficina_slug = crm_oficinas.slug);
+
+-- ── Agentes (migración oficina_agentes) ──
+-- Tareas asignadas a "agente": el agente de la compu de Cristhian las toma, trabaja en una rama
+-- y deja el resultado para revisar. Nunca sube nada solo.
+alter table public.crm_oficina_tasks
+  add column if not exists agent_status text not null default '' check (agent_status in ('', 'trabajando', 'revisar', 'fallo')),
+  add column if not exists agent_output text not null default '' check (char_length(agent_output) <= 6000),
+  add column if not exists agent_branch text not null default '' check (char_length(agent_branch) <= 120),
+  add column if not exists agent_cost_usd numeric(8,4),
+  add column if not exists agent_at timestamptz;
+create index if not exists crm_oficina_tasks_agent_idx on public.crm_oficina_tasks (assignee, agent_status) where not done;
+alter table public.crm_oficina_log drop constraint if exists crm_oficina_log_kind_check;
+alter table public.crm_oficina_log add constraint crm_oficina_log_kind_check check (kind in ('nota', 'estado', 'tarea', 'agente'));

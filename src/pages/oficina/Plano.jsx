@@ -108,7 +108,7 @@ const H = 150;
 const DOOR_X = 132;
 const DOOR_W = 30;
 
-export function Room({ state, emblem, title }) {
+export function Room({ state, emblem, title, agent = false }) {
   const lit = state === 'desarrollo' || state === 'trabado' || state === 'lanzado';
   const ink = state === 'pausa' || state === 'archivado' ? PLAN.dim : PLAN.ink;
   const wall = state === 'pausa' || state === 'archivado' ? 'rgba(212,175,55,0.55)' : PLAN.wall;
@@ -196,6 +196,17 @@ export function Room({ state, emblem, title }) {
           <Sofa color={PLAN.dim} />
           <Back color={PLAN.dim} />
           <Figure x={DOOR_X + 4} y={H - 30} color={PLAN.ink} facing={180} />
+        </g>
+      )}
+      {/* el agente: una segunda figura dorada, punteada, trabajando en el sillón con una pantalla */}
+      {agent && state !== 'archivado' && (
+        <g>
+          <g transform="translate(106 98) scale(1.15)">
+            <ellipse cx="0" cy="0" rx="12" ry="7" fill={PLAN.bg} stroke={PLAN.wall} strokeWidth="1.3" strokeDasharray="3 2" />
+            <circle cx="0" cy="-3" r="6" fill={PLAN.bg} stroke={PLAN.wall} strokeWidth="1.3" />
+          </g>
+          <rect x="98" y="78" width="16" height="6" fill="none" stroke={PLAN.wall} strokeWidth="1" />
+          <rect className="ofi-blink" x="104" y="80" width="4" height="1.6" fill={PLAN.wall} />
         </g>
       )}
       {state === 'archivado' && (

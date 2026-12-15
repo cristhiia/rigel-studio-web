@@ -3,7 +3,10 @@
 //   GET  ?view=oficina    → oficinas, tareas y bitácora
 //   GET  ?view=actividad  → commits (GitHub), deploys (Vercel) y suscriptores, por oficina
 //   POST { action: 'oficina_*' | 'tarea_*', ... }
-import { BillingError } from './billing.js'
+import crypto from 'node:crypto'
+import { BillingError, deps } from './billing.js'
+import { limiters } from './billingAdmin.js'
+import { clientIp, logSafe, send } from './http.js'
 import { cleanLinks, cleanText } from './crmAdmin.js'
 import { ASSIGNEES, EMBLEM_IDS, STATE_IDS, WING_IDS, stateLabel } from './oficinaCore.js'
 
@@ -120,6 +123,8 @@ export const OFICINA_ACTIONS = {
     if (body.blocked !== undefined && !patch.done) patch.blocked = bool(body.blocked)
     if (body.assignee !== undefined) patch.assignee = pick(body.assignee, ASSIGNEES, 'Responsable', t.assignee)
     if (body.text !== undefined) patch.text = cleanText(body.text, 300, 'La tarea', { required: true })
+    // Volver a la cola del agente (después de revisar o de un fallo).
+    if (body.agent_status === '') Object.assign(patch, { agent_status: '', agent_output: '', agent_branch: '', agent_cost_usd: null, agent_at: null })
     await ctx.store.oficinaUpdateTask(t.id, patch)
     if (patch.done && !t.done) {
       await ctx.store.oficinaInsertLog({ oficina_slug: t.oficina_slug, kind: 'tarea', text: `Hecho: ${t.text}`.slice(0, 600) })
@@ -199,4 +204,83 @@ export async function loadActivity(ctx) {
   const data = { activity, sources: { github: Boolean(env.GITHUB_TOKEN), vercel: Boolean(env.VERCEL_TOKEN) }, at: ctx.now.toISOString() }
   cache = { at: now, data }
   return data
+}
+
+// ── Agente de la compu de Cristhian ──
+// Se autentica con OFICINA_AGENT_KEY (cabecera x-oficina-agent), nunca con la sesión del panel.
+// Solo ve tareas asignadas a "agente" y solo puede tomarlas y reportar: no edita oficinas ni borra nada.
+export const AGENT_HEADER = 'x-oficina-agent'
+const AGENT_STATUS_REPORT = new Set(['revisar', 'fallo'])
+const BRANCH_RE = /^[A-Za-z0-9._/-]{1,120}$/
+
+function agentKeyOk(req, env) {
+  const expected = env.OFICINA_AGENT_KEY || ''
+  const raw = req.headers && req.headers[AGENT_HEADER]
+  const given = typeof raw === 'string' ? raw : ''
+  if (expected.length < 32 || !given) return false
+  const a = crypto.createHash('sha256').update(given).digest()
+  const b = crypto.createHash('sha256').update(expected).digest()
+  return crypto.timingSafeEqual(a, b)
+}
+
+export const isAgentRequest = req => Boolean(req.headers && req.headers[AGENT_HEADER])
+
+export async function handleAgent(req, res) {
+  const env = process.env
+  const limiter = req.method === 'GET' ? limiters.read : limiters.write
+  if (!limiter(clientIp(req))) return send(res, 429, { error: 'Demasiadas consultas, esperá un minuto' })
+  if (!agentKeyOk(req, env) || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 404, { error: 'No encontrado' })
+  try {
+    const store = await deps.createStore(env)
+    const now = deps.now().toISOString()
+    if (req.method === 'GET') {
+      const { oficinas, tasks } = await store.oficinaList()
+      const queue = tasks
+        .filter(t => !t.done && t.assignee === 'agente' && t.agent_status === '')
+        .reverse() // la más vieja primero
+        .map(t => {
+          const o = oficinas.find(x => x.slug === t.oficina_slug) || {}
+          return {
+            id: t.id, text: t.text,
+            oficina: { slug: o.slug, name: o.name, char_name: o.char_name, char_role: o.char_role, agent_role: o.agent_role, next_step: o.next_step, notes: o.notes, repo: o.repo },
+          }
+        })
+      return send(res, 200, { tasks: queue })
+    }
+    if (req.method !== 'POST') return send(res, 404, { error: 'No encontrado' })
+    const body = req.body
+    if (!body || typeof body !== 'object' || Array.isArray(body)) fail('Pedido inválido')
+    const t = await store.oficinaGetTask(idOf(body.id))
+    if (!t || t.done || t.assignee !== 'agente') fail('Tarea inexistente o no es del agente')
+
+    if (body.action === 'agente_tomar') {
+      if (t.agent_status !== '') return send(res, 409, { error: 'La tarea ya la tomó otro agente' })
+      const branch = body.branch === undefined || body.branch === '' ? '' : (typeof body.branch === 'string' && BRANCH_RE.test(body.branch) ? body.branch : fail('Rama inválida'))
+      await store.oficinaUpdateTask(t.id, { agent_status: 'trabajando', agent_branch: branch, agent_at: now, agent_output: '' })
+      await store.oficinaInsertLog({ oficina_slug: t.oficina_slug, kind: 'agente', text: `El agente empezó: ${t.text}`.slice(0, 600) })
+      return send(res, 200, { ok: true })
+    }
+    if (body.action === 'agente_reporte') {
+      if (t.agent_status !== 'trabajando') return send(res, 409, { error: 'La tarea no estaba en curso' })
+      const status = typeof body.status === 'string' && AGENT_STATUS_REPORT.has(body.status) ? body.status : fail('Estado inválido')
+      const cost = body.cost_usd === undefined || body.cost_usd === null ? null : Number(body.cost_usd)
+      if (cost !== null && !(Number.isFinite(cost) && cost >= 0 && cost < 10000)) fail('Costo inválido')
+      await store.oficinaUpdateTask(t.id, {
+        agent_status: status,
+        agent_output: cleanText(body.output, 6000, 'El resultado', { multiline: true }),
+        agent_cost_usd: cost === null ? null : Math.round(cost * 10000) / 10000,
+        agent_at: now,
+      })
+      await store.oficinaInsertLog({
+        oficina_slug: t.oficina_slug, kind: 'agente',
+        text: `${status === 'revisar' ? 'El agente terminó (para revisar)' : 'El agente no pudo'}: ${t.text}`.slice(0, 600),
+      })
+      return send(res, 200, { ok: true })
+    }
+    fail('Acción inválida')
+  } catch (error) {
+    if (error instanceof BillingError) return send(res, error.status, { error: error.message })
+    deps.log.error('[oficina-agente] error:', logSafe(error.message, 200))
+    return send(res, 502, { error: 'No se pudo completar' })
+  }
 }

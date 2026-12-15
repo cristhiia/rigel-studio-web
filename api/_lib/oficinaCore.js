@@ -101,3 +101,38 @@ export function parseLinks(text) {
     return { label, url }
   }).filter(l => /^https?:\/\//.test(l.url))
 }
+
+export const AGENT_STATUS = {
+  '': 'Esperando al agente',
+  trabajando: 'El agente está trabajando',
+  revisar: 'Para revisar',
+  fallo: 'El agente no pudo',
+}
+
+/**
+ * Reglas comunes del agente: las usan el prompt para copiar en Claude Code y el agente automático.
+ * Trabaja en una rama, no sube nada y no borra nada.
+ */
+export const AGENT_RULES = [
+  'Trabajá solo dentro de la carpeta de este proyecto.',
+  'No subas nada (sin git push), no borres archivos y no instales paquetes nuevos.',
+  'Si el proyecto tiene CLAUDE.md o skills propias, seguilas: mandan sobre estas reglas.',
+  'Si la tarea pide algo que el proyecto marca como "pedir permiso antes", no lo hagas: dejalo escrito como pendiente.',
+  'Al final contá en pocas líneas qué cambiaste, en qué archivos, y qué tiene que revisar Cristhian.',
+]
+
+/** Prompt completo de una tarea, para pegar en Claude Code o para el agente automático. */
+export function buildAgentPrompt(oficina, task) {
+  const lines = [
+    `Sos el agente de la oficina "${oficina.name}" de Rigel Studio${oficina.char_name ? ` (${oficina.char_name}${oficina.char_role ? `: ${oficina.char_role}` : ''})` : ''}.`,
+  ]
+  if (oficina.agent_role) lines.push('', 'Tu rol:', oficina.agent_role)
+  lines.push('', 'Tarea:', task.text)
+  if (oficina.next_step) lines.push('', `Contexto, próximo paso del proyecto: ${oficina.next_step}`)
+  if (oficina.notes) lines.push('', 'Notas del proyecto:', oficina.notes)
+  lines.push('', 'Reglas:', ...AGENT_RULES.map(r => `- ${r}`))
+  return lines.join('\n')
+}
+
+/** ¿Hay un agente trabajando en esta oficina ahora? */
+export const agentWorking = tasks => tasks.some(t => !t.done && t.assignee === 'agente' && t.agent_status === 'trabajando')

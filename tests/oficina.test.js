@@ -119,3 +119,72 @@ describe('oficina en el servidor', () => {
     expect(JSON.stringify(res.body)).not.toContain('SECRETO')
   })
 })
+
+describe('agente de la oficina', () => {
+  const KEY = 'k'.repeat(40)
+  const AG = { 'x-oficina-agent': KEY }
+  const agentGet = () => call(crm, get({}, AG))
+  const agentPost = body => call(crm, post(body, AG))
+  beforeEach(() => { process.env.OFICINA_AGENT_KEY = KEY })
+  afterEach(() => { delete process.env.OFICINA_AGENT_KEY })
+
+  async function seed() {
+    await save({ agent_role: 'Revisa textos' })
+    const mine = (await call(crm, post({ action: 'tarea_add', slug: 'keelwise', text: 'Para mí', assignee: 'yo' }, ADMIN))).body.id
+    const id = (await call(crm, post({ action: 'tarea_add', slug: 'keelwise', text: 'Revisar copy', assignee: 'agente' }, ADMIN))).body.id
+    return { id, mine }
+  }
+
+  it('sin clave, con clave corta o equivocada: 404', async () => {
+    await seed()
+    expect((await call(crm, get({}, { 'x-oficina-agent': 'otra-clave-cualquiera-de-40-caracteres!!' }))).statusCode).toBe(404)
+    process.env.OFICINA_AGENT_KEY = 'corta'
+    expect((await call(crm, get({}, { 'x-oficina-agent': 'corta' }))).statusCode).toBe(404)
+    delete process.env.OFICINA_AGENT_KEY
+    expect((await agentGet()).statusCode).toBe(404)
+  })
+  it('ve solo sus tareas pendientes, con el rol del agente', async () => {
+    const { id } = await seed()
+    const res = await agentGet()
+    expect(res.statusCode).toBe(200)
+    expect(res.body.tasks).toEqual([expect.objectContaining({ id, text: 'Revisar copy', oficina: expect.objectContaining({ slug: 'keelwise', agent_role: 'Revisa textos' }) })])
+  })
+  it('toma, reporta para revisar, y el admin la aprueba o la devuelve a la cola', async () => {
+    const { id } = await seed()
+    expect((await agentPost({ action: 'agente_tomar', id, branch: 'agente/tarea-2' })).statusCode).toBe(200)
+    expect((await agentPost({ action: 'agente_tomar', id })).statusCode).toBe(409)
+    expect((await agentGet()).body.tasks).toEqual([])
+    expect((await agentPost({ action: 'agente_reporte', id, status: 'revisar', output: 'Cambié 3 textos', cost_usd: 0.12345 })).statusCode).toBe(200)
+    const t2 = t.store.db.oficinaTasks.find(x => x.id === id)
+    expect(t2).toMatchObject({ agent_status: 'revisar', agent_output: 'Cambié 3 textos', agent_branch: 'agente/tarea-2', agent_cost_usd: 0.1235, done: false })
+    expect(t.store.db.oficinaLog.at(-1).text).toBe('El agente terminó (para revisar): Revisar copy')
+    await call(crm, post({ action: 'tarea_update', id, agent_status: '' }, ADMIN))
+    expect(t.store.db.oficinaTasks.find(x => x.id === id)).toMatchObject({ agent_status: '', agent_output: '', agent_branch: '' })
+    expect((await agentGet()).body.tasks).toHaveLength(1)
+  })
+  it('no puede tocar tareas que no son suyas ni hacer acciones de admin', async () => {
+    const { mine } = await seed()
+    expect((await agentPost({ action: 'agente_tomar', id: mine })).statusCode).toBe(400)
+    expect((await agentPost({ action: 'oficina_save', ...OF, state: 'archivado' })).statusCode).toBe(400)
+    expect((await agentPost({ action: 'tarea_delete', id: mine })).statusCode).toBe(400)
+    expect(t.store.db.oficinas.get('keelwise').state).toBe('desarrollo')
+  })
+  it('rechaza rama rara y estado inventado', async () => {
+    const { id } = await seed()
+    expect((await agentPost({ action: 'agente_tomar', id, branch: 'x; rm -rf /' })).statusCode).toBe(400)
+    await agentPost({ action: 'agente_tomar', id })
+    expect((await agentPost({ action: 'agente_reporte', id, status: 'hecha' })).statusCode).toBe(400)
+  })
+})
+
+describe('buildAgentPrompt', () => {
+  it('arma el prompt con rol, tarea, contexto y reglas', async () => {
+    const { buildAgentPrompt } = await import('../api/_lib/oficinaCore.js')
+    const p = buildAgentPrompt({ name: 'Keelwise', char_name: 'La Capitana', char_role: 'Navega', agent_role: 'Revisa textos', next_step: 'APK', notes: '' }, { text: 'Revisar copy' })
+    expect(p).toContain('oficina "Keelwise"')
+    expect(p).toContain('Tu rol:\nRevisa textos')
+    expect(p).toContain('Tarea:\nRevisar copy')
+    expect(p).toContain('sin git push')
+    expect(p).not.toContain('Notas del proyecto')
+  })
+})

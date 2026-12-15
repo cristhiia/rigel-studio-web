@@ -200,7 +200,7 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
     async oficinaGetTask(id) { return clone(db.oficinaTasks.find(t => t.id === id)) },
     async oficinaInsertTask(row) {
       const id = db.oficinaTasks.reduce((m, t) => Math.max(m, t.id), 0) + 1
-      db.oficinaTasks.push({ id, done: false, blocked: false, done_at: null, created_at: clock().toISOString(), ...row })
+      db.oficinaTasks.push({ id, done: false, blocked: false, done_at: null, agent_status: '', agent_output: '', agent_branch: '', agent_cost_usd: null, agent_at: null, created_at: clock().toISOString(), ...row })
       return id
     },
     async oficinaUpdateTask(id, patch) { const t = db.oficinaTasks.find(x => x.id === id); if (t) Object.assign(t, patch) },

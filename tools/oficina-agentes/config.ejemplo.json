@@ -1,0 +1,12 @@
+{
+  "api": "https://rigelstudio.com.ar",
+  "oficinas": {
+    "keelwise": "C:/Users/Usuario/proyectos/keelwise",
+    "panel": "C:/Users/Usuario/proyectos/rigel-studio-web"
+  },
+  "modelo": "sonnet",
+  "maxTurnos": 40,
+  "maxUsdPorTarea": 1,
+  "maxTareasPorPasada": 3,
+  "intervaloMinutos": 10
+}

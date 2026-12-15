@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminRequest } from '../../lib/adminAuth';
 import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageStyles';
-import { STATES, WINGS, countByState, effectiveState } from '../../../api/_lib/oficinaCore.js';
+import { STATES, WINGS, agentWorking, countByState, effectiveState } from '../../../api/_lib/oficinaCore.js';
 import { PLAN, Room } from './Plano';
 import Ficha from './Ficha';
 import { Btn, Notice } from '../admin/adminUi';
@@ -141,7 +141,7 @@ export default function Oficina({ client }) {
           <section key={w.id} className="ofi-wing" aria-label={w.label}>
             <h3 className="ofi-wing-title" style={{ margin: 0 }}>{w.label}</h3>
             <div className="ofi-grid">
-              {list.map(({ o, eff }) => (
+              {list.map(({ o, eff, tasks }) => (
                 <button
                   key={o.slug}
                   type="button"
@@ -149,9 +149,9 @@ export default function Oficina({ client }) {
                   aria-current={open === o.slug ? 'true' : undefined}
                   onClick={() => openRoom(o.slug)}
                 >
-                  <Room state={eff.state} emblem={o.emblem} title={`${o.name}: ${STATES.find(s => s.id === eff.state).label}`} />
+                  <Room state={eff.state} emblem={o.emblem} agent={agentWorking(tasks)} title={`${o.name}: ${STATES.find(s => s.id === eff.state).label}`} />
                   <p className="ofi-name">{o.name}</p>
-                  <p className="ofi-sub">{o.char_name || 'Sin personaje'}, {STATES.find(s => s.id === eff.state).label.toLowerCase()}{eff.auto ? '*' : ''}</p>
+                  <p className="ofi-sub">{o.char_name || 'Sin personaje'}, {STATES.find(s => s.id === eff.state).label.toLowerCase()}{eff.auto ? '*' : ''}{agentWorking(tasks) ? ' (con el agente)' : ''}</p>
                 </button>
               ))}
             </div>
