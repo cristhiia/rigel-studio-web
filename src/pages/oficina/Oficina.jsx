@@ -4,8 +4,7 @@ import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageSt
 import { STATES, agentWorking, countByState, effectiveState } from '../../../api/_lib/oficinaCore.js';
 import { PLAN } from './Plano';
 import Ficha from './Ficha';
-import { O3_CSS } from './oficina3dCss';
-const Oficina3D = React.lazy(() => import('./Oficina3D'));
+import OficinaFoto, { FOTO_CSS } from './OficinaFoto';
 import { Btn, Notice } from '../admin/adminUi';
 
 // La Oficina de Rigel Studio: la planta del estudio con una habitación por proyecto.
@@ -115,7 +114,7 @@ export default function Oficina({ client }) {
 
   return (
     <div className="ofi">
-      <style>{OFI_CSS + O3_CSS}</style>
+      <style>{OFI_CSS + FOTO_CSS}</style>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', justifyContent: 'space-between', gap: 16, margin: '0 0 20px' }}>
         <div style={{ maxWidth: '60ch' }}>
           <h2 style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 'clamp(1.7rem, 4vw, 2.4rem)', letterSpacing: '-0.01em', margin: 0 }}>La oficina</h2>
@@ -144,9 +143,7 @@ export default function Oficina({ client }) {
         </p>
       )}
 
-      <React.Suspense fallback={<div className="o3" style={{ display: 'grid', placeItems: 'center', color: CREAM_85 }}>Encendiendo la oficina…</div>}>
-        <Oficina3D rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} />
-      </React.Suspense>
+      <OficinaFoto rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} />
       <p style={{ color: CREAM_85, fontSize: '0.88rem', margin: '12px 0 0' }}>* Estado ajustado por la actividad real; en la ficha dice por qué.</p>
 
       {(current || open === '__nueva') && (
