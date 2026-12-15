@@ -4,6 +4,7 @@ import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageSt
 import { STATES, WINGS, agentWorking, countByState, effectiveState } from '../../../api/_lib/oficinaCore.js';
 import { PLAN, Room } from './Plano';
 import Ficha from './Ficha';
+import Isometrica, { ISO_CSS } from './Isometrica';
 import { Btn, Notice } from '../admin/adminUi';
 
 // La Oficina de Rigel Studio: la planta del estudio con una habitación por proyecto.
@@ -59,6 +60,8 @@ export default function Oficina({ client }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState('');
   const [filter, setFilter] = useState('');
+  const [view, setView] = useState(() => { try { return localStorage.getItem('rigel.oficina.vista') || 'iso'; } catch { return 'iso'; } });
+  const changeView = v => { setView(v); try { localStorage.setItem('rigel.oficina.vista', v); } catch { /* sin almacenamiento */ } };
 
   const load = useCallback(async () => {
     try {
@@ -105,7 +108,7 @@ export default function Oficina({ client }) {
 
   return (
     <div className="ofi">
-      <style>{OFI_CSS}</style>
+      <style>{OFI_CSS + ISO_CSS}</style>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', justifyContent: 'space-between', gap: 16, margin: '0 0 20px' }}>
         <div style={{ maxWidth: '60ch' }}>
           <h2 style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 'clamp(1.7rem, 4vw, 2.4rem)', letterSpacing: '-0.01em', margin: 0 }}>La oficina</h2>
@@ -114,6 +117,14 @@ export default function Oficina({ client }) {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div role="group" aria-label="Vista" style={{ display: 'inline-flex', border: '1px solid rgba(240,231,213,0.18)', borderRadius: 100, padding: 3 }}>
+            {[['iso', '3D'], ['plano', 'Plano']].map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={view === id} onClick={() => changeView(id)}
+                style={{ minHeight: 38, padding: '6px 16px', borderRadius: 100, border: 0, cursor: 'pointer', fontFamily: DISPLAY, fontWeight: 500, fontSize: '0.95rem', background: view === id ? GOLD : 'transparent', color: view === id ? '#0A0E1A' : CREAM }}>
+                {label}
+              </button>
+            ))}
+          </div>
           <Btn onClick={() => { load(); loadActivity(); }}>Actualizar</Btn>
           <Btn kind="primary" onClick={() => openRoom('__nueva')}>Nueva oficina</Btn>
         </div>
@@ -134,7 +145,10 @@ export default function Oficina({ client }) {
         </p>
       )}
 
-      {WINGS.map(w => {
+      {view === 'iso' && (
+        <Isometrica rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} />
+      )}
+      {view === 'plano' && WINGS.map(w => {
         const list = rooms.filter(r => r.o.wing === w.id);
         if (list.length === 0) return null;
         return (

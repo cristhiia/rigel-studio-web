@@ -18,7 +18,7 @@ export const PLAN = {
 };
 
 // Emblemas en una grilla de 24: trazos simples para la placa de la pared.
-const EMBLEM_PATHS = {
+export const EMBLEM_PATHS = {
   ancla: 'M12 3v18M8 7h8M12 3a2 2 0 100 4M5 14a7 7 0 0014 0M5 14l-2 2M19 14l2 2',
   caja: 'M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6',
   cuaderno: 'M6 3h12v18H6zM9 3v18M12 8h4M12 12h4',
