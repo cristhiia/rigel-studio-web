@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminRequest } from '../../lib/adminAuth';
 import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageStyles';
-import { STATES, WINGS, agentWorking, countByState, effectiveState } from '../../../api/_lib/oficinaCore.js';
-import { PLAN, Room } from './Plano';
+import { STATES, agentWorking, countByState, effectiveState } from '../../../api/_lib/oficinaCore.js';
+import { PLAN } from './Plano';
 import Ficha from './Ficha';
-import Isometrica, { ISO_CSS } from './Isometrica';
-import Edificio, { EDI_CSS } from './Edificio';
+import { O3_CSS } from './oficina3dCss';
+const Oficina3D = React.lazy(() => import('./Oficina3D'));
 import { Btn, Notice } from '../admin/adminUi';
 
 // La Oficina de Rigel Studio: la planta del estudio con una habitación por proyecto.
@@ -68,8 +68,6 @@ export default function Oficina({ client }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState('');
   const [filter, setFilter] = useState('');
-  const [view, setView] = useState(() => { try { return localStorage.getItem('rigel.oficina.vista2') || 'edificio'; } catch { return 'edificio'; } });
-  const changeView = v => { setView(v); try { localStorage.setItem('rigel.oficina.vista2', v); } catch { /* sin almacenamiento */ } };
 
   const load = useCallback(async () => {
     try {
@@ -117,23 +115,15 @@ export default function Oficina({ client }) {
 
   return (
     <div className="ofi">
-      <style>{OFI_CSS + ISO_CSS + EDI_CSS}</style>
+      <style>{OFI_CSS + O3_CSS}</style>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', justifyContent: 'space-between', gap: 16, margin: '0 0 20px' }}>
         <div style={{ maxWidth: '60ch' }}>
           <h2 style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 'clamp(1.7rem, 4vw, 2.4rem)', letterSpacing: '-0.01em', margin: 0 }}>La oficina</h2>
           <p style={{ color: CREAM_85, margin: '8px 0 0', lineHeight: 1.5 }}>
-            Una habitación por proyecto. La luz, la puerta y lo que hace cada personaje muestran cómo viene: tocá una para ver tareas, actividad y bitácora.
+            Un puesto por proyecto. Lo que hace cada personaje muestra cómo viene; tocá su puesto para ver tareas, notas, actividad y bitácora.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <div role="group" aria-label="Vista" style={{ display: 'inline-flex', border: '1px solid rgba(240,231,213,0.18)', borderRadius: 100, padding: 3 }}>
-            {[['edificio', 'Edificio'], ['iso', '3D'], ['plano', 'Plano']].map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={view === id} onClick={() => changeView(id)}
-                style={{ minHeight: 38, padding: '6px 16px', borderRadius: 100, border: 0, cursor: 'pointer', fontFamily: DISPLAY, fontWeight: 500, fontSize: '0.95rem', background: view === id ? GOLD : 'transparent', color: view === id ? '#0A0E1A' : CREAM }}>
-                {label}
-              </button>
-            ))}
-          </div>
           <Btn onClick={() => { load(); loadActivity(); }}>Actualizar</Btn>
           <Btn kind="primary" onClick={() => openRoom('__nueva')}>Nueva oficina</Btn>
         </div>
@@ -154,37 +144,10 @@ export default function Oficina({ client }) {
         </p>
       )}
 
-      {view === 'edificio' && (
-        <Edificio rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} onNew={() => openRoom('__nueva')} />
-      )}
-      {view === 'iso' && (
-        <Isometrica rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} />
-      )}
-      {view === 'plano' && WINGS.map(w => {
-        const list = rooms.filter(r => r.o.wing === w.id);
-        if (list.length === 0) return null;
-        return (
-          <section key={w.id} className="ofi-wing" aria-label={w.label}>
-            <h3 className="ofi-wing-title" style={{ margin: 0 }}>{w.label}</h3>
-            <div className="ofi-grid">
-              {list.map(({ o, eff, tasks }) => (
-                <button
-                  key={o.slug}
-                  type="button"
-                  className={`ofi-room${filter && filter !== eff.state ? ' ofi-faded' : ''}`}
-                  aria-current={open === o.slug ? 'true' : undefined}
-                  onClick={() => openRoom(o.slug)}
-                >
-                  <Room state={eff.state} emblem={o.emblem} agent={agentWorking(tasks)} title={`${o.name}: ${STATES.find(s => s.id === eff.state).label}`} />
-                  <p className="ofi-name">{o.name}</p>
-                  <p className="ofi-sub">{o.char_name || 'Sin personaje'}, {STATES.find(s => s.id === eff.state).label.toLowerCase()}{eff.auto ? '*' : ''}{agentWorking(tasks) ? ' (con el agente)' : ''}</p>
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })}
-      <p style={{ color: CREAM_85, fontSize: '0.88rem', margin: '-20px 0 0' }}>* Estado ajustado por la actividad real; en la ficha dice por qué.</p>
+      <React.Suspense fallback={<div className="o3" style={{ display: 'grid', placeItems: 'center', color: CREAM_85 }}>Encendiendo la oficina…</div>}>
+        <Oficina3D rooms={rooms.map(r => ({ ...r, agent: agentWorking(r.tasks) }))} onOpen={openRoom} open={open} filter={filter} />
+      </React.Suspense>
+      <p style={{ color: CREAM_85, fontSize: '0.88rem', margin: '12px 0 0' }}>* Estado ajustado por la actividad real; en la ficha dice por qué.</p>
 
       {(current || open === '__nueva') && (
         <Ficha

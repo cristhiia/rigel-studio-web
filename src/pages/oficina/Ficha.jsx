@@ -3,7 +3,7 @@ import { adminRequest } from '../../lib/adminAuth';
 import { BODY, CREAM, CREAM_85, DISPLAY, GOLD } from '../../components/ui/pageStyles';
 import { AGENT_STATUS, EMBLEMS, NOTES_ROOT, STATES, WINGS, agentWorking, buildAgentPrompt, obsidianLink, parseLinks, stateLabel } from '../../../api/_lib/oficinaCore.js';
 import { Markdown } from './Nota';
-import { Emblem, PLAN, Room } from './Plano';
+import { Emblem, PLAN } from './Plano';
 import { relDate } from './Oficina';
 import { Btn, Field, Notice, inputStyle } from '../admin/adminUi';
 
@@ -170,9 +170,7 @@ export default function Ficha({ client, room, isNew, onClose, onSaved, allNotes 
 
         {o && !editing && !reading && (
           <>
-            <div style={{ margin: '18px 0 6px', background: PLAN.bg, border: `1px solid ${LINE}`, padding: 8 }}>
-              <Room state={eff.state} emblem={o.emblem} agent={agentWorking(room.tasks)} title={`${o.name}: ${stateLabel(eff.state)}`} />
-            </div>
+            <div style={{ height: 12 }} />
             {eff.auto && <p style={{ ...muted, fontSize: '0.92rem' }}>Se ve {stateLabel(eff.state).toLowerCase()} aunque elegiste {stateLabel(o.state).toLowerCase()}: {eff.reason.toLowerCase()}.</p>}
 
             <div style={section}>
