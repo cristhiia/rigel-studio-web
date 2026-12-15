@@ -7,6 +7,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { STATES } from '../../../api/_lib/oficinaCore.js';
 
 // La oficina de Rigel Studio en 3D: un piso de oficina en corte, de noche.
@@ -18,14 +20,20 @@ import { STATES } from '../../../api/_lib/oficinaCore.js';
 const C = {
   night: 0x070b16,
   floor: 0x26355e, floorOffice: 0x2c3c6a, floorKitchen: 0x2e3658, floorMeet: 0x29365f,
-  wall: 0x2b3f6e, wallIn: 0x34497c, trim: 0xd4af37,
-  wood: 0x5a4332, woodDark: 0x3e2e22, panel: 0x3a4f82, panelTop: 0x5266a0,
+  wall: 0x1f3264, wallIn: 0x263c74, wainscot: 0x121c3a, trim: 0xd4af37,
+  wood: 0x5a4332, woodDark: 0x3e2e22, panel: 0x2a3d70, panelTop: 0x3c5290,
   chair: 0x1f2842, metal: 0x3a4566, screenOff: 0x0d1424,
   gold: 0xd4af37, goldHi: 0xf1d67a, ember: 0xe8806e, cream: 0xefe6d2, leaf: 0x5f8a6c, pot: 0x3a3328,
 };
 const SHIRTS = [0x2e4a8c, 0xd4af37, 0xefe6d2, 0x6c7fa8, 0x8c6a2e, 0x3c5a7a, 0x7a3b45, 0x4a6b5c];
 const SKINS = [0xe8c4a0, 0xc99e78, 0x8d6347, 0xf1d2b6, 0xb07f5c];
 const HAIRS = [0x1c1612, 0x4a3324, 0x2a2a2a, 0x6b4a2e, 0xc9a26a];
+const EMB = {
+  ancla: 'M12 3v18M8 7h8M12 3a2 2 0 100 4M5 14a7 7 0 0014 0M5 14l-2 2M19 14l2 2',
+  caja: 'M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6',
+  cuaderno: 'M6 3h12v18H6zM9 3v18M12 8h4M12 12h4',
+  estrella: 'M12 3l2.6 5.8 6.4.7-4.8 4.3 1.4 6.2L12 17l-5.6 3 1.4-6.2L3 9.5l6.4-.7z',
+};
 const hashOf = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 const POD = { w: 2.6, d: 2.6 };
@@ -46,27 +54,97 @@ function canvasTex(w, h, draw) {
   return t;
 }
 function cityTexture(seed = 1) {
-  return canvasTex(512, 256, (g, w, h) => {
+  const t = canvasTex(1024, 512, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#0B1A3C'); sky.addColorStop(1, '#162B5A');
+    sky.addColorStop(0, '#081233'); sky.addColorStop(0.55, '#14275A'); sky.addColorStop(1, '#2A3F7A');
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    let r = seed * 9301;
+    let r = seed * 7919;
     const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
-    for (let layer = 0; layer < 2; layer++) {
-      let x = 0;
+    // estrellas y luna
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(239,230,210,${0.3 + rnd() * 0.6})`; g.fillRect(rnd() * w, rnd() * h * 0.45, 1.6, 1.6); }
+    const mx = 120 + rnd() * (w - 240); const my = 70 + rnd() * 40;
+    const moon = g.createRadialGradient(mx, my, 0, mx, my, 90);
+    moon.addColorStop(0, 'rgba(241,214,122,0.55)'); moon.addColorStop(0.25, 'rgba(241,214,122,0.12)'); moon.addColorStop(1, 'rgba(241,214,122,0)');
+    g.fillStyle = moon; g.fillRect(mx - 90, my - 90, 180, 180);
+    g.fillStyle = '#F6E7B8'; g.beginPath(); g.arc(mx, my, 16, 0, Math.PI * 2); g.fill();
+    // tres capas de edificios, de lejos a cerca
+    const layers = [
+      { color: '#1A2C5E', min: 140, max: 260, win: 0.10, light: 'rgba(241,214,122,0.55)' },
+      { color: '#111F48', min: 190, max: 330, win: 0.18, light: 'rgba(241,214,122,0.8)' },
+      { color: '#0A1430', min: 120, max: 240, win: 0.26, light: '#F1D67A' },
+    ];
+    layers.forEach((L, li) => {
+      let x = -10;
       while (x < w) {
-        const bw = 26 + rnd() * 46;
-        const bh = (layer ? 70 : 110) + rnd() * (layer ? 90 : 120);
-        g.fillStyle = layer ? '#0A1430' : '#101F44';
-        g.fillRect(x, h - bh, bw - 3, bh);
-        for (let wy = h - bh + 8; wy < h - 6; wy += 11) {
-          for (let wx = x + 5; wx < x + bw - 8; wx += 9) {
-            if (rnd() < (layer ? 0.32 : 0.18)) { g.fillStyle = rnd() < 0.8 ? '#F1D67A' : '#EFE6D2'; g.fillRect(wx, wy, 4, 5); }
+        const bw = 50 + rnd() * 90;
+        const bh = L.min + rnd() * (L.max - L.min);
+        const top = h - bh;
+        g.fillStyle = L.color; g.fillRect(x, top, bw - 4, bh);
+        if (rnd() < 0.3) { g.fillRect(x + bw * 0.4, top - 26, 4, 26); }
+        for (let wy = top + 12; wy < h - 10; wy += 16) {
+          for (let wx = x + 8; wx < x + bw - 14; wx += 12) {
+            if (rnd() < L.win) { g.fillStyle = rnd() < 0.85 ? L.light : 'rgba(239,230,210,0.85)'; g.fillRect(wx, wy, 6, 8); }
           }
+        }
+        if (li === 2 && rnd() < 0.22) {
+          // cartel de neón dorado
+          g.save(); g.shadowColor = '#F1D67A'; g.shadowBlur = 18; g.strokeStyle = '#F1D67A'; g.lineWidth = 3;
+          g.strokeRect(x + 10, top + 18, Math.min(bw - 24, 70), 22); g.restore();
         }
         x += bw;
       }
+    });
+    // bruma abajo
+    const haze = g.createLinearGradient(0, h * 0.75, 0, h);
+    haze.addColorStop(0, 'rgba(212,175,55,0)'); haze.addColorStop(1, 'rgba(212,175,55,0.18)');
+    g.fillStyle = haze; g.fillRect(0, h * 0.75, w, h * 0.25);
+  });
+  return t;
+}
+function coneTexture() {
+  return canvasTex(128, 192, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, 0, 0, w / 2, 0, h);
+    gr.addColorStop(0, 'rgba(255,214,140,0.65)'); gr.addColorStop(0.5, 'rgba(255,214,140,0.16)'); gr.addColorStop(1, 'rgba(255,214,140,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(w * 0.42, 0); g.lineTo(w * 0.58, 0); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
+  });
+}
+function woodTexture() {
+  const t = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#3B2A1E'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 32) {
+      const off = (y / 32) % 2 ? 0 : 128;
+      for (let x = -off; x < w; x += 256) {
+        const shade = 40 + ((x * 7 + y * 13) % 24);
+        g.fillStyle = `rgb(${shade + 20},${shade},${shade - 12})`;
+        g.fillRect(x + 1, y + 1, 254, 30);
+        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1;
+        for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + 6, y + 6 + k * 6); g.bezierCurveTo(x + 80, y + 4 + k * 6, x + 160, y + 10 + k * 6, x + 250, y + 6 + k * 6); g.stroke(); }
+      }
     }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function posterTexture(kind) {
+  return canvasTex(256, 320, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#13234A'); bg.addColorStop(1, '#0A1330');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#D4AF37'; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
+    g.strokeStyle = '#F1D67A'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.save(); g.translate(w / 2, h / 2 - 20); g.scale(5, 5); g.translate(-12, -12);
+    g.stroke(new Path2D(kind));
+    g.restore();
+  });
+}
+function dashboardTexture() {
+  return canvasTex(512, 280, (g, w, h) => {
+    g.fillStyle = '#0B1430'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#D4AF37'; g.font = '600 26px "Space Grotesk", sans-serif'; g.fillText('Rigel Studio', 24, 42);
+    g.fillStyle = 'rgba(239,230,210,0.6)'; g.font = '16px Inter, sans-serif'; g.fillText('Actividad del mes', 24, 68);
+    const bars = [40, 62, 55, 80, 70, 96, 88, 120, 104, 140];
+    bars.forEach((v, i) => { g.fillStyle = i === bars.length - 1 ? '#F1D67A' : 'rgba(212,175,55,0.55)'; g.fillRect(28 + i * 44, h - 30 - v, 26, v); });
+    g.strokeStyle = 'rgba(239,230,210,0.2)'; g.beginPath(); g.moveTo(24, h - 30); g.lineTo(w - 24, h - 30); g.stroke();
   });
 }
 function codeTexture(color) {
@@ -246,7 +324,7 @@ function buildStatic(kit, scene, tex, update) {
 
   // piso y zócalo
   const carpet = tex.carpet; carpet.repeat.set(FLOOR_W / 2, FLOOR_D / 2);
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(FLOOR_W, 0.3, FLOOR_D), [mat(C.wall), mat(C.wall), new THREE.MeshStandardMaterial({ map: carpet, roughness: 0.95 }), mat(C.wall), mat(C.wall), mat(C.wall)]);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(FLOOR_W, 0.3, FLOOR_D), [mat(C.wall), mat(C.wall), new THREE.MeshStandardMaterial({ map: carpet, roughness: 0.42, metalness: 0.1 }), mat(C.wall), mat(C.wall), mat(C.wall)]);
   floor.position.set(FLOOR_W / 2, -0.15, FLOOR_D / 2); floor.receiveShadow = true;
   root.add(floor);
   const trimMat = mat(C.trim, { emissive: C.trim, emissiveIntensity: 0.35, metalness: 0.6, roughness: 0.3 });
@@ -257,10 +335,25 @@ function buildStatic(kit, scene, tex, update) {
     m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.005, (z0 + z1) / 2); m.receiveShadow = true;
     root.add(m);
   };
-  zone(0, 0, 8, 6, C.floorOffice);
+  const wood = tex.wood; wood.repeat.set(2, 2);
+  const woodMat = new THREE.MeshStandardMaterial({ map: wood, roughness: 0.55, metalness: 0.05 });
+  const woodZone = (x0, z0, x1, z1) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), woodMat);
+    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.006, (z0 + z1) / 2); m.receiveShadow = true; root.add(m);
+  };
+  woodZone(0, 0, 8, 6);
+  woodZone(0, 16.2, 8, 24);
+  // alfombras con borde dorado bajo cada grupo de cubículos
+  Object.values(POD_ORIGINS).forEach(([px, pz]) => {
+    const w = POD.w * 3 + 0.8; const d = POD.d * 2 + 0.8;
+    const rugM = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(0x24346a, { roughness: 1 }));
+    rugM.rotation.x = -Math.PI / 2; rugM.position.set(px + w / 2 - 0.4, 0.008, pz + d / 2 - 0.4); rugM.receiveShadow = true; root.add(rugM);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, d)), new THREE.LineBasicMaterial({ color: C.goldHi, toneMapped: false }));
+    edge.rotation.x = -Math.PI / 2; edge.position.set(rugM.position.x, 0.012, rugM.position.z); root.add(edge);
+  });
   zone(30, 0, 37, 5.5, C.floorKitchen);
   zone(30, 13, 37, 24, C.floorMeet);
-  zone(0, 16, 8, 24, C.floorOffice);
+
 
   const WALL_H = 3.0;
   const wall = (x0, z0, x1, z1, h = WALL_H, color = C.wall) => {
@@ -270,6 +363,11 @@ function buildStatic(kit, scene, tex, update) {
     m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
     const t = box(root, len + 0.02, 0.04, 0.18, trimMat, 0, 0, 0, { shadow: false });
     t.position.set((x0 + x1) / 2, h + 0.02, (z0 + z1) / 2); t.rotation.y = m.rotation.y;
+    // zócalo oscuro y moldura dorada a la altura de la mano
+    const low = box(root, len, 1.0, 0.2, C.wainscot, 0, 0, 0);
+    low.position.set((x0 + x1) / 2, 0.5, (z0 + z1) / 2); low.rotation.y = m.rotation.y;
+    const rail = box(root, len, 0.035, 0.24, trimMat, 0, 0, 0, { shadow: false });
+    rail.position.set((x0 + x1) / 2, 1.02, (z0 + z1) / 2); rail.rotation.y = m.rotation.y;
     return m;
   };
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x6f8fd0, transparent: true, opacity: 0.16, roughness: 0.1, metalness: 0.2, depthWrite: false });
@@ -302,9 +400,42 @@ function buildStatic(kit, scene, tex, update) {
   [[3, 1], [12, 2], [17, 3], [22, 4], [27, 8], [33.5, 5]].forEach(([x, s]) => windowOn(x, 0.1, 3.2, 0, s));
   [[3, 6], [10.5, 7], [13.6, 9]].forEach(([z, s]) => windowOn(0.1, z, 2.6, Math.PI / 2, s));
 
+  // apliques de pared con su cono de luz
+  const coneTex = tex.cone;
+  const sconce = (x, z, rotY) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; root.add(g);
+    box(g, 0.22, 0.12, 0.12, mat(C.goldHi, { emissive: C.goldHi, emissiveIntensity: 2.2 }), 0, 2.35, 0.12, { shadow: false });
+    const cone = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.9), new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    cone.position.set(0, 1.45, 0.11); g.add(cone);
+  };
+  [6.8, 14.5, 19.6, 24.6, 30.6, 36].forEach(x => sconce(x, 0.08, 0));
+  [8.6, 12.1, 15.4, 22.5].forEach(z => sconce(0.08, z, Math.PI / 2));
+  // guirnalda de lucecitas sobre las paredes del fondo
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe4a0, toneMapped: false }), 260);
+  let bi = 0;
+  const dummy = new THREE.Object3D();
+  const garland = (x0, z0, x1, z1, n) => {
+    for (let i = 0; i < n && bi < 260; i++) {
+      const k = i / (n - 1);
+      dummy.position.set(x0 + (x1 - x0) * k, 2.82 - Math.abs(Math.sin(k * Math.PI * (n / 9))) * 0.22, z0 + (z1 - z0) * k);
+      dummy.updateMatrix(); bulbs.setMatrixAt(bi++, dummy.matrix);
+    }
+  };
+  garland(0.3, 0.25, FLOOR_W - 0.3, 0.25, 150);
+  garland(0.25, 0.3, 0.25, FLOOR_D - 0.3, 100);
+  bulbs.count = bi;
+  root.add(bulbs);
+  update.push(t => { bulbs.material.color.setHSL(0.12, 0.9, 0.68 + Math.sin(t * 1.5) * 0.05); });
+  // cuadros con los emblemas de los productos
+  const posters = [[EMB.ancla, 9.8, 0.12, 0], [EMB.caja, 34.6, 0.12, 0], [EMB.cuaderno, 0.12, 18.6, Math.PI / 2], [EMB.estrella, 0.12, 6.8, Math.PI / 2]];
+  posters.forEach(([path, x, z, r]) => {
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.12), new THREE.MeshBasicMaterial({ map: posterTexture(path), toneMapped: false }));
+    pm.position.set(x, 1.85, z); pm.rotation.y = r; root.add(pm);
+  });
+
   // lámparas cálidas sobre las zonas de trabajo
   [[13.9, 9.2], [24.3, 9.2], [13.9, 17.2], [24.3, 17.2], [4, 3], [3.5, 20], [33.5, 18.5]].forEach(([x, z]) => {
-    const l = new THREE.PointLight(0xffd38a, 7, 9, 1.6);
+    const l = new THREE.PointLight(0xffd38a, 9, 9, 1.6);
     l.position.set(x, 2.9, z); root.add(l);
   });
 
@@ -369,7 +500,7 @@ function buildStatic(kit, scene, tex, update) {
     makeChair(kit, root, 31.9 + i * 1.1, 17.4, Math.PI);
     makeChair(kit, root, 31.9 + i * 1.1, 19.8, 0);
   }
-  const tv = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.3), new THREE.MeshBasicMaterial({ map: tex.logo, toneMapped: false }));
+  const tv = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.3), new THREE.MeshBasicMaterial({ map: tex.dashboard, toneMapped: false }));
   tv.position.set(33.5, 1.8, 14.1); root.add(tv);
   box(root, 2.5, 1.4, 0.05, 0x0b1020, 33.5, 1.15, 14.06);
   makePlant(kit, root, 35.9, 22.3, 1.3);
@@ -385,6 +516,19 @@ function buildStatic(kit, scene, tex, update) {
   box(root, 1.4, 0.3, 0.8, C.wood, 19.6, 0, 21.0, { round: 0.06 });
   makePlant(kit, root, 22.5, 22.9, 1.5);
   makePlant(kit, root, 15.6, 22.9, 1.2);
+
+  // lámparas de pie
+  const floorLamp = (x, z) => {
+    box(root, 0.36, 0.04, 0.36, C.metal, x, 0, z);
+    box(root, 0.04, 1.6, 0.04, C.gold, x, 0, z, { opts: { metalness: 0.7, roughness: 0.3 } });
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.34, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc860, emissiveIntensity: 1.6, side: THREE.DoubleSide }));
+    shade.position.set(x, 1.72, z); root.add(shade);
+    const l = new THREE.PointLight(0xffc870, 4, 5, 1.8); l.position.set(x, 1.6, z); root.add(l);
+  };
+  floorLamp(17.6, 22.7);
+  floorLamp(10.9, 20.5);
+  floorLamp(6.6, 22.6);
+  floorLamp(31, 23.3);
 
   // recepción con el logo en la pared (adelante izquierda)
   wall(0.5, 16.2, 7.5, 16.2, WALL_H, C.wallIn);
@@ -431,8 +575,8 @@ function buildDesks(kit, group, rooms, tex, update, onOpen) {
     if (!reception) own(box(cell, POD.w, 1.25, 0.07, C.panel, 0, 0, -POD.d / 2 + 0.04, { round: 0.02 }));
     if (!reception) {
       own(box(cell, 0.07, 1.25, POD.d, C.panel, -POD.w / 2 + 0.04, 0, 0, { round: 0.02 }));
-      box(cell, POD.w, 0.04, 0.09, mat(C.panelTop), 0, 1.25, -POD.d / 2 + 0.04, { shadow: false });
-      box(cell, 0.09, 0.04, POD.d, mat(C.panelTop), -POD.w / 2 + 0.04, 1.25, 0, { shadow: false });
+      box(cell, POD.w, 0.04, 0.09, ledMat(mat, st), 0, 1.25, -POD.d / 2 + 0.04, { shadow: false });
+      box(cell, 0.09, 0.04, POD.d, ledMat(mat, st), -POD.w / 2 + 0.04, 1.25, 0, { shadow: false });
     }
 
     if (st !== 'idea' && !reception) {
@@ -510,6 +654,13 @@ function buildDesks(kit, group, rooms, tex, update, onOpen) {
     }
     // luz sobre el puesto
     const lit = st === 'desarrollo' || st === 'lanzado' || st === 'trabado';
+    if (lit && !reception) {
+      // lámpara de escritorio
+      box(cell, 0.14, 0.02, 0.14, C.metal, -0.78, 0.75, -0.8);
+      const arm = box(cell, 0.03, 0.42, 0.03, C.gold, -0.78, 0.76, -0.8, { opts: { metalness: 0.7, roughness: 0.3 } });
+      arm.rotation.z = 0.25;
+      box(cell, 0.2, 0.08, 0.14, mat(st === 'trabado' ? C.ember : C.goldHi, { emissive: st === 'trabado' ? C.ember : C.goldHi, emissiveIntensity: 2 }), -0.66, 1.16, -0.8, { shadow: false });
+    }
     if (lit) {
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: st === 'trabado' ? tex.glowRed : tex.glowGold, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
       pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.02, -0.2); cell.add(pool);
@@ -586,6 +737,7 @@ function buildDesks(kit, group, rooms, tex, update, onOpen) {
   return { picks, cells };
 }
 
+const ledMat = (mat, st) => (st === 'desarrollo' || st === 'lanzado' ? mat(C.goldHi, { emissive: C.goldHi, emissiveIntensity: 0.9 }) : st === 'trabado' ? mat(C.ember, { emissive: C.ember, emissiveIntensity: 0.9 }) : mat(0x5266a0));
 const trimOf = mat => mat(C.trim, { emissive: C.trim, emissiveIntensity: 0.35, metalness: 0.6, roughness: 0.3 });
 // pasillos que no pisan puestos: delante y detrás de cada grupo
 const AISLES = [5.9, 13.1, 20.4];
@@ -612,16 +764,23 @@ export default function Oficina3D({ rooms, onOpen, open, filter }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     gl.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.6 : 2));
     gl.shadowMap.enabled = true;
-    gl.shadowMap.type = THREE.PCFShadowMap;
-    gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.15;
+    gl.shadowMap.type = THREE.VSMShadowMap;
+    gl.toneMapping = THREE.NeutralToneMapping;
+    gl.toneMappingExposure = 0.92;
     el.appendChild(gl.domElement);
     const labels = new CSS2DRenderer();
     labels.domElement.className = 'o3-labels';
     el.appendChild(labels.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(C.night);
+    scene.background = canvasTex(64, 512, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#0D1838'); gr.addColorStop(1, '#05080F');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+    const pmrem = new THREE.PMREMGenerator(gl);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.12;
     const center = new THREE.Vector3(FLOOR_W / 2, 0, FLOOR_D / 2);
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
     cam.userData.host = el;
@@ -637,27 +796,32 @@ export default function Oficina3D({ rooms, onOpen, open, filter }) {
     controls.update();
 
     // luces: noche azul, luz cálida desde arriba
-    scene.add(new THREE.HemisphereLight(0x8aa4e6, 0x1a2240, 1.9));
-    const sun = new THREE.DirectionalLight(0xffe6c0, 2.4);
+    scene.add(new THREE.HemisphereLight(0x6f8ee0, 0x0c1228, 0.85));
+    const sun = new THREE.DirectionalLight(0xffdcae, 1.5);
     sun.position.set(center.x + 10, 26, center.z + 18);
     sun.target.position.copy(center);
     sun.castShadow = true;
     sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 6;
+    sun.shadow.blurSamples = 12;
     scene.add(sun, sun.target);
-    const fill = new THREE.DirectionalLight(0x8fa8f0, 0.8);
+    const fill = new THREE.DirectionalLight(0x5f7fe0, 0.5);
     fill.position.set(center.x - 20, 12, center.z + 30);
     scene.add(fill);
 
     const tex = {
-      carpet: carpetTexture('#26355E', '#2E3F6C'),
+      carpet: carpetTexture('#1B2850', '#22325F'),
       codeGold: codeTexture('#F1D67A'),
       codeRed: codeTexture('#E8806E'),
       glowGold: glowTexture('241,214,122'),
       glowRed: glowTexture('232,128,110'),
       dash: dashTexture(),
       logo: logoTexture(),
+      wood: woodTexture(),
+      cone: coneTexture(),
+      dashboard: dashboardTexture(),
     };
     const kit = makeKit();
     const staticUpdates = [];
@@ -668,7 +832,13 @@ export default function Oficina3D({ rooms, onOpen, open, filter }) {
     // post: un poco de resplandor en pantallas, líneas y carteles
     const composer = new EffectComposer(gl);
     composer.addPass(new RenderPass(scene, cam));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), small ? 0.45 : 0.6, 0.5, 0.82);
+    if (!small) {
+      const ao = new GTAOPass(scene, cam, 256, 256);
+      ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.6, thickness: 1.0, scale: 1.1, samples: 12 });
+      ao.blendIntensity = 0.85;
+      composer.addPass(ao);
+    }
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), small ? 0.5 : 0.62, 0.5, 0.8);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
 
