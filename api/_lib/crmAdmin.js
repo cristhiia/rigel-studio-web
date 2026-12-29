@@ -8,6 +8,7 @@ import { BillingError, allow, deps, isAdminUser, isStaffUser, normalizeEmail, pa
 import { bad, guard, isPlainObject, limiters } from './billingAdmin.js'
 import { bearerToken, clientIp, hashKey, logSafe, send } from './http.js'
 import { OFICINA_ACTIONS, loadActivity } from './oficina.js'
+import { PROSPECT_ACTIONS } from './prospects.js'
 
 export const PRODUCT_STATUS = new Set(['idea', 'desarrollo', 'beta', 'vendiendo', 'pausado', 'archivado'])
 export const LOG_KINDS = new Set(['avance', 'decision', 'nota'])
@@ -359,6 +360,12 @@ export async function handleAdminCrm(req, res) {
         }
         return send(res, 200, view === 'oficina' ? await g.store.oficinaList() : await loadActivity(g))
       }
+      if (view === 'prospectos') {
+        // Los teléfonos de los contactos son solo del admin.
+        if (g.role !== 'admin') return send(res, 404, { error: 'No encontrado' })
+        const [prospects, betaLinks] = await Promise.all([g.store.prospectList(), g.store.prospectBetaLinks()])
+        return send(res, 200, { prospects, betaLinks })
+      }
       const data = await g.store.crmList()
       if (g.role === 'vendedora') {
         return send(res, 200, {
@@ -393,6 +400,10 @@ export async function handleAdminCrm(req, res) {
     if (Object.hasOwn(OFICINA_ACTIONS, body.action)) {
       if (g.role !== 'admin') return send(res, 404, { error: 'No encontrado' })
       return send(res, 200, await OFICINA_ACTIONS[body.action](g, body))
+    }
+    if (Object.hasOwn(PROSPECT_ACTIONS, body.action)) {
+      if (g.role !== 'admin') return send(res, 404, { error: 'No encontrado' })
+      return send(res, 200, await PROSPECT_ACTIONS[body.action](g, body))
     }
     if (!Object.hasOwn(ACTIONS, body.action)) return bad(res, 'Acción inválida')
     if (g.role === 'vendedora') {

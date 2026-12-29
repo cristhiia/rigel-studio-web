@@ -12,17 +12,19 @@ import Ads from './Ads';
 import Apps from './Apps';
 import Practica from './Practica';
 import Consultas from './Consultas';
+import Prospectos from './Prospectos';
 import Oficina from '../oficina/Oficina';
 import { Btn, Notice } from './adminUi';
 
 // /admin — panel de gestión (Productos | Publicidad | Cobros | Suscriptores | Ajustes). Sin sesión o sin permiso (el servidor
 // responde 404) vuelve a la home sin explicar por qué.
 
-const TABS = [['oficina', 'Oficina'], ['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
+const TABS = [['oficina', 'Oficina'], ['prospectos', 'Prospectos'], ['productos', 'Productos'], ['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas'], ['resumen', 'Cobros'], ['suscriptores', 'Suscriptores'], ['ajustes', 'Ajustes']];
 // La vendedora (VENDEDORA_EMAILS) solo ve las apps y la publicidad: nada de cobros ni ingresos.
 const TABS_VENDEDORA = [['apps', 'Apps'], ['practica', 'Práctica'], ['publicidad', 'Publicidad'], ['consultas', 'Consultas']];
 const TAB_ICONS = {
   oficina: '<path d="M3 3h18v18H3zM12 3v10M3 12h9M15 21v-4h4"/>',
+  prospectos: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
   productos: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
   apps: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   practica: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
@@ -335,6 +337,7 @@ export default function Admin() {
             <Oficina client={client} />
           </>
         )}
+        {tab === 'prospectos' && !isSeller && client && <Prospectos client={client} />}
         {tab === 'apps' && <Apps role={data.role} />}
         {tab === 'practica' && <Practica role={data.role} />}
         {tab === 'consultas' && <Consultas client={client} crm={crm} role={data.role} onReload={reloadCrm} />}

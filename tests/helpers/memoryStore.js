@@ -41,6 +41,8 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
     crmLog: [],
     crmCreatives: [],
     crmConsultas: [],
+    prospects: [],
+    betaLinks: {},
     oficinas: new Map(),
     oficinaTasks: [],
     oficinaLog: [],
@@ -226,6 +228,18 @@ export function memoryStore({ products = [KEELWISE, PLANTILLA], users = {}, cloc
       }
       return out
     },
+    async prospectList() { return db.prospects.map(clone) },
+    async prospectGet(id) { return clone(db.prospects.find(p => p.id === id)) },
+    async prospectInsert(rows) {
+      for (const r of rows) {
+        const id = db.prospects.reduce((m, p) => Math.max(m, p.id), 0) + 1
+        db.prospects.push({ id, stage: 'nuevo', followups: 0, first_contact_at: null, last_contact_at: null, replied_at: null, next_follow_up: null, created_at: clock().toISOString(), ...r })
+      }
+    },
+    async prospectUpdate(id, patch) { Object.assign(db.prospects.find(p => p.id === id), patch) },
+    async prospectDelete(id) { db.prospects = db.prospects.filter(p => p.id !== id) },
+    async prospectBetaLinks() { return { ...db.betaLinks } },
+    async prospectSetBeta(slug, url) { db.betaLinks[slug] = url },
     async crmConsultasList(author) {
       return db.crmConsultas.filter(c => !author || c.author_email === author).reverse().map(clone)
     },

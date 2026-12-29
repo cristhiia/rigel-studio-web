@@ -202,6 +202,29 @@ export async function createSupabaseStore({ url, serviceRoleKey }) {
       const { error } = await client.from('crm_consultas').update(patch).eq('id', id)
       if (error) fail('crmUpdateConsulta', error)
     },
+    // ── Prospectos ──
+    prospectList: () => many(client.from('crm_prospects').select('*').order('created_at').limit(2000), 'prospectList'),
+    prospectGet: id => one(client.from('crm_prospects').select('*').eq('id', id), 'prospectGet'),
+    async prospectInsert(rows) {
+      const { error } = await client.from('crm_prospects').insert(rows)
+      if (error) fail('prospectInsert', error)
+    },
+    async prospectUpdate(id, patch) {
+      const { error } = await client.from('crm_prospects').update(patch).eq('id', id)
+      if (error) fail('prospectUpdate', error)
+    },
+    async prospectDelete(id) {
+      const { error } = await client.from('crm_prospects').delete().eq('id', id)
+      if (error) fail('prospectDelete', error)
+    },
+    async prospectBetaLinks() {
+      const rows = await many(client.from('crm_beta_links').select('*'), 'prospectBetaLinks')
+      return Object.fromEntries(rows.map(r => [r.product_slug, r.url]))
+    },
+    async prospectSetBeta(slug, url) {
+      const { error } = await client.from('crm_beta_links').upsert({ product_slug: slug, url }, { onConflict: 'product_slug' })
+      if (error) fail('prospectSetBeta', error)
+    },
     crmGetProduct: slug => one(client.from('crm_products').select('slug').eq('slug', slug), 'crmGetProduct'),
     async crmUpsertProduct(row) {
       const { error } = await client.from('crm_products').upsert(row, { onConflict: 'slug' })
