@@ -2,14 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 const NAV_LINKS = [
-  ['Inicio',           '/'],
-  ['Nosotros',         '/#filosofia'],
-  ['Casos de Estudio', '/#casos'],
-  ['Productos',        '/#productos'],
-  ['Keelwise',         '/keelwise'],
-  ['Tecnologías',      '/#tecnologias'],
-  ['Blog',             '/blog'],
-  ['Servicios',        '/servicios'],
+  ['Inicio',     '/'],
+  ['Manifiesto', '/#manifiesto'],
+  ['Trabajo',    '/#trabajo'],
+  ['Keelwise',   '/keelwise'],
+  ['Blog',       '/blog'],
+  ['Servicios',  '/servicios'],
 ];
 
 const CONTACT_ITEMS = [

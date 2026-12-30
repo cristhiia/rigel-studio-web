@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
-import Layout from './components/layout/Layout.jsx'
+import Inicio from './pages/inicio/Inicio.jsx'
 import Servicios from './pages/Servicios.jsx'
 import Blog from './pages/blog/Blog.jsx'
 import BlogPost from './pages/blog/BlogPost.jsx'
@@ -29,7 +29,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Layout />} />
+          <Route path="/" element={<Inicio />} />
           <Route path="/servicios" element={<Servicios />} />
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
