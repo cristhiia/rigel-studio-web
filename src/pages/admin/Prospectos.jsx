@@ -4,6 +4,7 @@ import { CREAM, CREAM_85, DISPLAY, GOLD, h1 } from '../../components/ui/pageStyl
 import { PROSPECT_PRODUCTS, STAGES, messageFor, nextMessage, todayQueue, whatsappUrl } from '../../../api/_lib/prospectCore.js';
 import { LINE, NAVY } from './AdminShell';
 import { Badge, Btn, Field, Notice, inputStyle } from './adminUi';
+import ProspectosInforme from './ProspectosInforme';
 import { RUBROS, ZONAS } from '../../../api/_lib/prospectSearch.js';
 
 // Prospectos: la tanda del día. El panel escribe el texto y abre WhatsApp; el envío lo hace la persona,
@@ -39,6 +40,7 @@ function Person({ p, betaLinks, run, busy }) {
       <p style={{ margin: '6px 0 0', color: CREAM_85, overflowWrap: 'anywhere' }}>
         {[p.contact_name, p.phone && `+${p.phone}`, p.instagram && `@${p.instagram}`, p.email, p.note].filter(Boolean).join(', ')}
       </p>
+      {p.research && <p style={{ margin: '8px 0 0', color: CREAM_85, borderLeft: `2px solid ${GOLD}`, paddingLeft: 10, lineHeight: 1.5 }}>{p.research}</p>}
       {kinds.length > 1 && (
         <div style={{ ...row, marginTop: 10 }}>
           {kinds.map(([k, label]) => <Btn key={k} kind={kind === k ? 'primary' : 'ghost'} onClick={() => setKind(k)}>{label}</Btn>)}
@@ -190,6 +192,7 @@ export default function Prospectos({ client }) {
       </p>
       <p style={{ color: CREAM_85, margin: '0 0 16px', fontSize: '0.95rem' }}>Los mensajes salen desde el WhatsApp que tengas abierto en este equipo. Revisá que sea el número de Rigel.</p>
       {error && <Notice kind="error">{error}</Notice>}
+      <ProspectosInforme />
 
       {section('Te respondieron', q.talking)}
       {section('Seguimiento de hoy', q.followUps)}

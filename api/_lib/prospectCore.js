@@ -121,6 +121,7 @@ export function messageFor(p, kind, { origin = 'https://rigelstudio.com.ar', bet
   const product = PROSPECT_PRODUCTS[p.product_slug]
   if (!product || p.stage === 'baja' || !TEXTS[p.product_slug][kind]) return ''
   if (kind === 'beta') return betaLinks[p.product_slug] ? TEXTS[p.product_slug].beta(p, betaLinks[p.product_slug]) : ''
+  if (kind === 'primero' && p.custom_message) return p.custom_message
   return TEXTS[p.product_slug][kind](p, `${origin}${product.demo}`)
 }
 
@@ -149,7 +150,8 @@ export function todayQueue(list, now = new Date()) {
   return {
     talking: list.filter(p => p.stage === 'conversando').sort(byAge),
     followUps: list.filter(p => p.stage === 'contactado' && p.followups < 1 && p.next_follow_up && p.next_follow_up <= today).sort(byAge),
-    fresh: list.filter(p => p.stage === 'nuevo').sort(byAge).slice(0, Math.max(0, DAILY_NEW - sentToday)),
+    // primero los investigados: tienen mensaje propio
+    fresh: list.filter(p => p.stage === 'nuevo').sort((a, b) => Number(!!b.custom_message) - Number(!!a.custom_message) || byAge(a, b)).slice(0, Math.max(0, DAILY_NEW - sentToday)),
     sentToday,
   }
 }

@@ -100,3 +100,12 @@ describe('búsqueda', () => {
     expect((await act({ action: 'prospect_search', rubro: 'ropa', zona: 'gran' })).statusCode).toBe(502)
   })
 })
+
+describe('mensaje investigado', () => {
+  const base = { product_slug: 'rigel', name: 'Tienda', stage: 'nuevo', followups: 0 }
+  it('usa el mensaje propio como primero y lo pone adelante en la cola', () => {
+    const own = { ...base, id: 2, created_at: '2026-12-02', custom_message: 'Hola, vi tu vidriera' }
+    expect(messageFor(own, 'primero')).toBe('Hola, vi tu vidriera')
+    expect(todayQueue([{ ...base, id: 1, created_at: '2026-12-01' }, own]).fresh[0].id).toBe(2)
+  })
+})
